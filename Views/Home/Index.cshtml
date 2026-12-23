@@ -3,40 +3,55 @@
     ViewData["Title"] = "Ana Sayfa";
 }
 
-<!-- 1. Shopee-style Hero Banner + 2 Side Promo Cards -->
+<!-- 1. Shopee-style Hero Banner + 2 Side Promo Banners with real photography -->
 <section class="row g-2 mb-2">
     <div class="col-lg-8">
-        <div class="sp-banner-main h-100">
-            <div class="small fw-semibold text-uppercase mb-1" style="opacity:0.9;letter-spacing:0.06em;">B2B Toplu Satın Alma</div>
-            <h1 class="fw-bold mb-2" style="font-size:clamp(1.6rem,3vw,2.35rem);color:#fff;">Birlikte Alın, Toptan Fiyatla Kazanın</h1>
-            <p class="mb-3" style="max-width:480px;opacity:0.95;">
-                Kafeler, fırınlar ve KOBİ'ler aynı üründe birleşir. Toplam ödenmiş hacim büyüdükçe tüm katılımcılar aynı nihai indirimi alır.
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-                <a asp-controller="Campaign" asp-action="Index" class="btn btn-light text-bb-orange fw-bold px-4 rounded-1">
-                    Kampanyaları Keşfet
-                </a>
-                <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-outline-light fw-semibold px-3 rounded-1">
-                    Nasıl Çalışır?
-                </a>
+        <div class="sp-banner-main h-100 position-relative p-0" style="min-height:260px;">
+            <img src="~/images/banners/hero-wholesale.jpg" alt="Toplu alım ürünleri" fetchpriority="high" width="1200" height="520"
+                 class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;object-position:center;" />
+            <div class="position-relative h-100 d-flex flex-column justify-content-center p-4 p-md-5"
+                 style="background:linear-gradient(90deg, rgba(215,50,17,0.92) 0%, rgba(238,77,45,0.82) 48%, rgba(238,77,45,0.12) 100%);">
+                <div class="small fw-semibold text-uppercase mb-1 text-white" style="opacity:0.95;letter-spacing:0.06em;">B2B Toplu Satın Alma</div>
+                <h1 class="fw-bold mb-2 text-white" style="font-size:clamp(1.55rem,2.8vw,2.25rem);max-width:440px;">İşletmeniz İçin Daha Avantajlı Alışveriş</h1>
+                <p class="mb-3 text-white" style="max-width:410px;opacity:0.95;">
+                    Birlikte alın, daha az ödeyin. Toplam ödenmiş hacim büyüdükçe tüm katılımcılar aynı nihai indirimi alır.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Campaign" asp-action="Index" class="btn btn-light text-bb-orange fw-bold px-4 rounded-1">
+                        Kampanyaları Keşfet
+                    </a>
+                    <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-outline-light fw-semibold px-3 rounded-1">
+                        Nasıl Çalışır?
+                    </a>
+                </div>
             </div>
         </div>
     </div>
     <div class="col-lg-4 d-flex flex-column gap-2">
-        <a asp-controller="Home" asp-action="HowItWorks" class="sp-banner-side sp-banner-side-1">
-            <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Cashback Güvencesi</div>
-            <div class="fs-5 fw-bold">Üst kademeye çıkarsa fark iade</div>
-            <div class="small" style="opacity:0.9;">Eşit nihai indirim sistemi →</div>
+        <a asp-controller="Home" asp-action="HowItWorks" class="sp-banner-side position-relative overflow-hidden p-0 flex-fill" style="min-height:126px;">
+            <img src="~/images/banners/banner-cashback.jpg" alt="Toplu alım avantajı" width="600" height="260"
+                 class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;" />
+            <div class="position-relative h-100 d-flex flex-column justify-content-center p-3 text-white"
+                 style="background:linear-gradient(90deg, rgba(20,90,82,0.9) 0%, rgba(20,90,82,0.55) 75%, rgba(20,90,82,0.2) 100%);">
+                <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Cashback Güvencesi</div>
+                <div class="fs-6 fw-bold">Üst kademeye çıkarsa fark iade</div>
+                <div class="small" style="opacity:0.92;">Detayları incele →</div>
+            </div>
         </a>
-        <a asp-controller="Account" asp-action="Register" class="sp-banner-side sp-banner-side-2">
-            <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Tedarikçilere Özel</div>
-            <div class="fs-5 fw-bold">Tek kampanyada yüksek hacim</div>
-            <div class="small" style="opacity:0.9;">Satıcı başvurusu yap →</div>
+        <a asp-controller="Account" asp-action="Register" class="sp-banner-side position-relative overflow-hidden p-0 flex-fill" style="min-height:126px;">
+            <img src="~/images/banners/banner-supplier.jpg" alt="Tedarikçilere özel toptan satış" width="600" height="260"
+                 class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;" />
+            <div class="position-relative h-100 d-flex flex-column justify-content-center p-3 text-white"
+                 style="background:linear-gradient(90deg, rgba(168,78,0,0.9) 0%, rgba(168,78,0,0.55) 75%, rgba(168,78,0,0.2) 100%);">
+                <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Tedarikçilere Özel</div>
+                <div class="fs-6 fw-bold">Tek kampanyada yüksek hacim</div>
+                <div class="small" style="opacity:0.92;">Satıcı başvurusu yap →</div>
+            </div>
         </a>
     </div>
 </section>
 
-<!-- 2. Shopee-style Quick Value Strip -->
+<!-- 2. Quick Value Strip -->
 <section class="sp-perks-bar mb-3">
     <div class="row g-2">
         <div class="col-6 col-md-3">
@@ -66,7 +81,7 @@
     </div>
 </section>
 
-<!-- 3. Shopee White Bordered Categories Grid -->
+<!-- 3. Shopee White Grid Categories with real category photos -->
 <section class="sp-section mb-3">
     <div class="sp-section-header">
         <h2 class="sp-section-title">Kategoriler</h2>
@@ -76,8 +91,8 @@
         @foreach (var cat in Model.Categories)
         {
             <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="sp-cat-cell">
-                <div class="sp-cat-circle" aria-hidden="true">
-                    <i class="bi @cat.IconClass"></i>
+                <div class="mb-2 overflow-hidden rounded-circle border" style="width:72px;height:72px;background:#f7f4f0;">
+                    <img src="@ImageHelper.GetCategoryImageUrl(cat.Slug)" alt="@cat.Name" width="72" height="72" loading="lazy" style="width:100%;height:100%;object-fit:cover;" />
                 </div>
                 <span class="small fw-medium">@cat.Name</span>
             </a>
@@ -125,7 +140,10 @@
         }
         else
         {
-            <div class="text-center text-muted py-4">Şu anda öne çıkarılan aktif kampanya bulunmuyor.</div>
+            <div class="text-center py-4">
+                <img src="~/images/illustrations/empty-campaigns.svg" alt="" width="150" height="116" class="mb-2" />
+                <div class="text-muted">Şu anda öne çıkarılan aktif kampanya bulunmuyor.</div>
+            </div>
         }
     </div>
 </section>
@@ -147,7 +165,7 @@
             </div>
             <div class="text-center mt-4 mb-1">
                 <a asp-controller="Campaign" asp-action="Index" class="btn btn-light border px-5 py-2 fw-medium">
-                    Tüm Kampanyaları Gör
+                    Yeni Kampanyaları Keşfet
                 </a>
             </div>
         </div>

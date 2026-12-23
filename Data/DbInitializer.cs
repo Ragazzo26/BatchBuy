@@ -31,11 +31,11 @@ public static class DbInitializer
         var categorySeed = new[]
         {
             new { Name = "Kahve ve Çay", Slug = "kahve-ve-cay", Icon = "bi-cup-hot", Order = 1, Desc = "Kafe ve restoranlar için çekirdek kahve, filtre kahve ve çay çeşitleri." },
-            new { Name = "Fırıncılık Ürünleri", Slug = "firincilik-urunleri", Icon = "bi-shop", Order = 2, Desc = "Un, maya, kakao ve pastacılık hammaddeleri." },
-            new { Name = "Gıda ve Kuru Malzemeler", Slug = "gida-ve-kuru-malzemeler", Icon = "bi-basket2", Order = 3, Desc = "Bakliyat, yağ, sos ve toplu tüketim gıda ürünleri." },
+            new { Name = "Fırıncılık Ürünleri", Slug = "firincilik-urunleri", Icon = "bi-shop", Order = 2, Desc = "Un, maya, şeker ve pastacılık hammaddeleri." },
+            new { Name = "Gıda ve Kuru Malzemeler", Slug = "gida-ve-kuru-malzemeler", Icon = "bi-basket2", Order = 3, Desc = "Bakliyat, pirinç, makarna ve toplu tüketim gıda ürünleri." },
             new { Name = "Ambalaj Ürünleri", Slug = "ambalaj-urunleri", Icon = "bi-box-seam", Order = 4, Desc = "Karton bardak, paket servis kutuları ve hijyenik ambalajlar." },
             new { Name = "Süt ve Süt Ürünleri", Slug = "sut-ve-sut-urunleri", Icon = "bi-droplet", Order = 5, Desc = "Barista sütü, krema ve peynir çeşitleri." },
-            new { Name = "İçecekler", Slug = "icecekler", Icon = "bi-cup-straw", Order = 6, Desc = "Şuruplar, soğuk içecekler ve doğal maden suları." }
+            new { Name = "İçecekler", Slug = "icecekler", Icon = "bi-cup-straw", Order = 6, Desc = "Meyve suları, maden suları ve soğuk içecekler." }
         };
 
         foreach (var c in categorySeed)
@@ -92,7 +92,6 @@ public static class DbInitializer
         var sellerBiz = await EnsureBusinessAsync(db, sellerUser, "Anadolu Tedarik Gıda San. Tic.", "Toptancı / Üretici", "Selin Yıldız", "02125550303", "İkitelli OSB Blok 4, Başakşehir/İstanbul", "3456789012", VerificationStatus.Approved, "İstanbul", "Başakşehir", "İkitelli OSB Blok 4", "34490");
         var pendingBiz = await EnsureBusinessAsync(db, pendingSellerUser, "Ege Ambalaj Çözümleri", "KOBİ / Ambalaj", "Kerem Arslan", "02325550404", "Atatürk OSB Sok. 12, Çiğli/İzmir", "4567890123", VerificationStatus.Pending, "İzmir", "Çiğli", "Atatürk OSB Sok. 12", "35620");
 
-        // Seller applications
         if (!await db.SellerApplications.AnyAsync(a => a.BusinessProfileId == sellerBiz.Id))
         {
             db.SellerApplications.Add(new SellerApplication
@@ -117,76 +116,84 @@ public static class DbInitializer
         }
         await db.SaveChangesAsync();
 
-        // 5. Seed Products (only if none exist yet)
-        if (!await db.Products.AnyAsync())
+        // 5. Idempotently ensure 12 distinct demo products (2 per category) with ProductImage records
+        var catCoffee = await db.ProductCategories.FirstAsync(c => c.Slug == "kahve-ve-cay");
+        var catBakery = await db.ProductCategories.FirstAsync(c => c.Slug == "firincilik-urunleri");
+        var catFood = await db.ProductCategories.FirstAsync(c => c.Slug == "gida-ve-kuru-malzemeler");
+        var catPack = await db.ProductCategories.FirstAsync(c => c.Slug == "ambalaj-urunleri");
+        var catMilk = await db.ProductCategories.FirstAsync(c => c.Slug == "sut-ve-sut-urunleri");
+        var catDrink = await db.ProductCategories.FirstAsync(c => c.Slug == "icecekler");
+
+        var unitKg = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "kg");
+        var unitKoli = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "koli");
+        var unitCuval = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "çuval");
+        var unitPaket = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "paket");
+
+        var pCoffee = await EnsureProductWithImageAsync(db, sellerBiz.Id, catCoffee.Id, unitKg.Id, "AR-ESP-001",
+            "Brezilya Arabica Espresso Çekirdek Kahve (Orta Kavrum)", "Anadolu Roast", 620.00m,
+            "Kafeler ve zincir işletmeler için dengeli gövdeli, çikolata ve fındık notalı taze kavrulmuş %100 Arabica çekirdek kahve.",
+            "coffee-beans.jpg");
+
+        var pTea = await EnsureProductWithImageAsync(db, sellerBiz.Id, catCoffee.Id, unitKg.Id, "AR-CAY-002",
+            "Karadeniz Dökme Siyah Çay (5 kg Kraft Paket)", "Anadolu Dem", 340.00m,
+            "Kafe, restoran ve ofisler için parlak demli, yoğun aromalı toplu tüketim siyah çay.",
+            "black-tea.jpg");
+
+        var pFlour = await EnsureProductWithImageAsync(db, sellerBiz.Id, catBakery.Id, unitCuval.Id, "AB-UN-025",
+            "Tip 550 Profesyonel Pastacılık Unu (25 kg Çuval)", "AltınBaşak", 690.00m,
+            "Kruvasan, brioche ve artisan ekmek üretimi için yüksek proteinli profesyonel buğday unu.",
+            "pastry-flour.jpg");
+
+        var pSugar = await EnsureProductWithImageAsync(db, sellerBiz.Id, catBakery.Id, unitCuval.Id, "AB-SKR-025",
+            "Kristal Toz Şeker (25 kg Toptan Çuval)", "Anadolu Şeker", 980.00m,
+            "Pastane, kafe ve imalathaneler için yüksek saflıkta ince kristal beyaz toz şeker.",
+            "granulated-sugar.jpg");
+
+        var pRice = await EnsureProductWithImageAsync(db, sellerBiz.Id, catFood.Id, unitCuval.Id, "GD-PRN-010",
+            "Gönen Baldo Pirinç (10 kg Toplu Paket)", "Bereket Gıda", 640.00m,
+            "Restoran ve yemekhaneler için tane tane pişen birinci kalite yerli baldo pirinç.",
+            "baldo-rice.jpg");
+
+        var pPasta = await EnsureProductWithImageAsync(db, sellerBiz.Id, catFood.Id, unitKoli.Id, "GD-MKR-020",
+            "Durum Buğdayı Penne Makarna (20 x 500 g Koli)", "Bereket Gıda", 420.00m,
+            "Profesyonel mutfaklar için formunu koruyan %100 durum buğdayından üretilmiş penne makarna.",
+            "bulk-pasta.jpg");
+
+        var pCup = await EnsureProductWithImageAsync(db, sellerBiz.Id, catPack.Id, unitKoli.Id, "EP-KRT-008",
+            "Çift Duvarlı 8 oz Karton Bardak (1000'li Koli)", "EkoPaket", 1450.00m,
+            "Sıcak içecek servisi için ısı yalıtımlı, baskısız kraft çift duvarlı karton bardak. Koli içi 1000 adet.",
+            "kraft-cups.jpg");
+
+        var pBox = await EnsureProductWithImageAsync(db, sellerBiz.Id, catPack.Id, unitPaket.Id, "EP-KTU-100",
+            "Kraft Paket Servis Kutusu (100'lü Paket)", "EkoPaket", 520.00m,
+            "Sıcak ve soğuk yemek paket servisi için sızdırmaz, geri dönüştürülebilir kraft karton kutu.",
+            "takeaway-boxes.jpg");
+
+        var pMilk = await EnsureProductWithImageAsync(db, sellerBiz.Id, catMilk.Id, unitKoli.Id, "SE-BRT-012",
+            "Barista Sütü %3,5 Yağlı (12 x 1 Litre Koli)", "SütEvi", 540.00m,
+            "Latte art için ideal köpük performansı sağlayan tam yağlı profesyonel barista sütü.",
+            "barista-milk.jpg");
+
+        var pCheese = await EnsureProductWithImageAsync(db, sellerBiz.Id, catMilk.Id, unitKoli.Id, "SE-PYN-005",
+            "Tam Yağlı Klasik Beyaz Peynir (5 kg Teneke)", "SütEvi", 1280.00m,
+            "Kahvaltı servisi ve mutfak kullanımı için olgunlaştırılmış klasik inek beyaz peyniri.",
+            "white-cheese.jpg");
+
+        var pJuice = await EnsureProductWithImageAsync(db, sellerBiz.Id, catDrink.Id, unitKoli.Id, "IC-PRT-012",
+            "%100 Doğal Portakal Suyu (12 x 1 Litre Cam Şişe)", "Bahçe İçecek", 760.00m,
+            "Katkısız ve ilave şekersiz taze sıkım lezzetinde cam şişe portakal suyu kolisi.",
+            "orange-juice.svg");
+
+        var pSoda = await EnsureProductWithImageAsync(db, sellerBiz.Id, catDrink.Id, unitKoli.Id, "IC-MDN-024",
+            "Doğal Mineralli Maden Suyu (24 x 200 ml Koli)", "Kaynak Su", 240.00m,
+            "Kafe, restoran ve ofis tüketimi için yeşil cam şişede zengin mineralli soda kolisi.",
+            "sparkling-water.svg");
+
+        var now = DateTime.UtcNow;
+
+        // 6. Seed Campaigns covering Active, Closing Soon, Scheduled, Settled
+        if (!await db.Campaigns.AnyAsync())
         {
-            var catCoffee = await db.ProductCategories.FirstAsync(c => c.Slug == "kahve-ve-cay");
-            var catBakery = await db.ProductCategories.FirstAsync(c => c.Slug == "firincilik-urunleri");
-            var catPack = await db.ProductCategories.FirstAsync(c => c.Slug == "ambalaj-urunleri");
-            var catMilk = await db.ProductCategories.FirstAsync(c => c.Slug == "sut-ve-sut-urunleri");
-
-            var unitKg = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "kg");
-            var unitKoli = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "koli");
-            var unitCuval = await db.MeasurementUnits.FirstAsync(u => u.Symbol == "çuval");
-
-            var pCoffee = new Product
-            {
-                SellerBusinessProfileId = sellerBiz.Id,
-                CategoryId = catCoffee.Id,
-                MeasurementUnitId = unitKg.Id,
-                Name = "Brezilya Arabica Espresso Çekirdek Kahve (Orta Kavrum)",
-                Brand = "Anadolu Roast",
-                Sku = "AR-ESP-001",
-                Description = "Kafeler ve zincir işletmeler için dengeli gövdeli, çikolata ve fındık notalı taze kavrulmuş %100 Arabica çekirdek kahve.",
-                ReferenceUnitPrice = 620.00m,
-                IsActive = true
-            };
-
-            var pCup = new Product
-            {
-                SellerBusinessProfileId = sellerBiz.Id,
-                CategoryId = catPack.Id,
-                MeasurementUnitId = unitKoli.Id,
-                Name = "Çift Duvarlı 8 oz Karton Bardak (1000'li Koli)",
-                Brand = "EkoPaket",
-                Sku = "EP-KRT-008",
-                Description = "Sıcak içecek servisi için ısı yalıtımlı, baskısız kraft çift duvarlı karton bardak. Koli içi 1000 adet.",
-                ReferenceUnitPrice = 1450.00m,
-                IsActive = true
-            };
-
-            var pFlour = new Product
-            {
-                SellerBusinessProfileId = sellerBiz.Id,
-                CategoryId = catBakery.Id,
-                MeasurementUnitId = unitCuval.Id,
-                Name = "Tip 550 Profesyonel Pastacılık Unu (25 kg Çuval)",
-                Brand = "AltınBaşak",
-                Sku = "AB-UN-025",
-                Description = "Kruvasan, brioche ve artisan ekmek üretimi için yüksek proteinli profesyonel buğday unu.",
-                ReferenceUnitPrice = 690.00m,
-                IsActive = true
-            };
-
-            var pMilk = new Product
-            {
-                SellerBusinessProfileId = sellerBiz.Id,
-                CategoryId = catMilk.Id,
-                MeasurementUnitId = unitKoli.Id,
-                Name = "Barista Sütü %3,5 Yağlı (12 x 1 Litre Koli)",
-                Brand = "SütEvi",
-                Sku = "SE-BRT-012",
-                Description = "Latte art için ideal köpük performansı sağlayan tam yağlı profesyonel barista sütü.",
-                ReferenceUnitPrice = 540.00m,
-                IsActive = true
-            };
-
-            db.Products.AddRange(pCoffee, pCup, pFlour, pMilk);
-            await db.SaveChangesAsync();
-
-            var now = DateTime.UtcNow;
-
-            // 6. Seed Campaigns covering Active (Day 1), Scheduled, Settled, Draft
             var activeCoffee = new Campaign
             {
                 SellerBusinessProfileId = sellerBiz.Id,
@@ -201,7 +208,7 @@ public static class DbInitializer
                 BaseDiscount = 5.00m,
                 MaxBuyers = 25,
                 BuyerCapMode = BuyerCapMode.ByBusinessId,
-                StartTimeUtc = now.AddHours(-6), // Day 1
+                StartTimeUtc = now.AddHours(-6),
                 DurationDays = 5,
                 FinalWindowMinutes = 60,
                 Status = CampaignStatus.Active,
@@ -227,7 +234,7 @@ public static class DbInitializer
                 TotalPaidQuantity = 30,
                 MinPurchaseQuantity = 5,
                 BaseDiscount = 6.00m,
-                StartTimeUtc = now.AddHours(-84), // Closing soon (< 48h left)
+                StartTimeUtc = now.AddHours(-84),
                 DurationDays = 5,
                 FinalWindowMinutes = 60,
                 Status = CampaignStatus.Active,
@@ -300,7 +307,6 @@ public static class DbInitializer
             var buyer1Addr = await db.BusinessAddresses.FirstAsync(a => a.BusinessProfileId == buyer1Biz.Id);
             var buyer2Addr = await db.BusinessAddresses.FirstAsync(a => a.BusinessProfileId == buyer2Biz.Id);
 
-            // Seed paid orders on activeCoffee
             var orderCoffee1 = new CampaignOrder
             {
                 CampaignId = activeCoffee.Id,
@@ -333,7 +339,6 @@ public static class DbInitializer
                 PaidAtUtc = now.AddHours(-2)
             };
 
-            // Seed settled orders on settledMilk (ready for seller fulfillment demo!)
             var initMilk1 = CurrencyHelper.CalculateAmount(60, 520.00m, 5.00m);
             var finalMilk1 = CurrencyHelper.CalculateAmount(60, 520.00m, 15.00m);
             var orderMilk1 = new CampaignOrder
@@ -446,6 +451,122 @@ public static class DbInitializer
 
             await db.SaveChangesAsync();
         }
+
+        // 7. Ensure additional active demo campaigns exist so every category looks populated
+        await EnsureExtraCampaignAsync(db, sellerBiz.Id, pRice.Id, unitCuval.Id,
+            "Gönen Baldo Pirinç – 10 kg Toplu Paket", 620.00m, 300, 10, 5.00m, now.AddHours(-10), 5, true,
+            new[] { (40, 10.00m), (100, 16.00m) });
+        await EnsureExtraCampaignAsync(db, sellerBiz.Id, pBox.Id, unitPaket.Id,
+            "Kraft Paket Servis Kutusu – 100'lü Paket", 500.00m, 400, 10, 7.00m, now.AddHours(-8), 4, true,
+            new[] { (50, 12.00m), (120, 18.00m) });
+        await EnsureExtraCampaignAsync(db, sellerBiz.Id, pJuice.Id, unitKoli.Id,
+            "%100 Doğal Portakal Suyu – 12'li Cam Şişe", 740.00m, 250, 5, 5.00m, now.AddHours(-18), 4, true,
+            new[] { (30, 11.00m), (80, 17.00m) });
+        await EnsureExtraCampaignAsync(db, sellerBiz.Id, pTea.Id, unitKg.Id,
+            "Karadeniz Dökme Siyah Çay – 5 kg Paket", 330.00m, 500, 10, 6.00m, now.AddHours(-80), 5, false,
+            new[] { (60, 12.00m), (150, 19.00m) });
+        await EnsureExtraCampaignAsync(db, sellerBiz.Id, pCheese.Id, unitKoli.Id,
+            "Klasik Beyaz Peynir – 5 kg Teneke", 1240.00m, 180, 5, 4.00m, now.AddHours(-76), 5, false,
+            new[] { (25, 9.00m), (60, 15.00m) });
+        await EnsureExtraCampaignAsync(db, sellerBiz.Id, pSoda.Id, unitKoli.Id,
+            "Doğal Maden Suyu – 24'lü Cam Şişe Koli", 230.00m, 600, 10, 5.00m, now.AddHours(-12), 6, false,
+            new[] { (80, 10.00m), (200, 18.00m) });
+    }
+
+    private static async Task<Product> EnsureProductWithImageAsync(
+        ApplicationDbContext db,
+        int sellerBizId,
+        int categoryId,
+        int unitId,
+        string sku,
+        string name,
+        string brand,
+        decimal refPrice,
+        string description,
+        string demoImageFileName)
+    {
+        var product = await db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Sku == sku);
+        if (product is null)
+        {
+            product = new Product
+            {
+                SellerBusinessProfileId = sellerBizId,
+                CategoryId = categoryId,
+                MeasurementUnitId = unitId,
+                Name = name,
+                Brand = brand,
+                Sku = sku,
+                Description = description,
+                ReferenceUnitPrice = refPrice,
+                IsActive = true
+            };
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+        }
+
+        var storedKey = $"{ImageHelper.DemoPrefix}{demoImageFileName}";
+        if (!product.Images.Any(i => i.StoredFileName == storedKey))
+        {
+            db.ProductImages.Add(new ProductImage
+            {
+                ProductId = product.Id,
+                StoredFileName = storedKey,
+                OriginalFileName = demoImageFileName,
+                ContentType = "image/png",
+                FileSizeBytes = 0,
+                SortOrder = 0,
+                IsPrimary = !product.Images.Any(i => i.IsPrimary && i.IsActive),
+                IsActive = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        return product;
+    }
+
+    private static async Task EnsureExtraCampaignAsync(
+        ApplicationDbContext db,
+        int sellerBizId,
+        int productId,
+        int unitId,
+        string title,
+        decimal unitPrice,
+        int stock,
+        int minQty,
+        decimal baseDiscount,
+        DateTime startUtc,
+        int durationDays,
+        bool isFeatured,
+        (int Volume, decimal Discount)[] tiers)
+    {
+        if (await db.Campaigns.AnyAsync(c => c.Title == title))
+            return;
+
+        db.Campaigns.Add(new Campaign
+        {
+            SellerBusinessProfileId = sellerBizId,
+            ProductId = productId,
+            MeasurementUnitId = unitId,
+            Title = title,
+            Description = "KDV ve tedarikçi teslimatı dahil toplu alım kampanyası. Tüm ödenmiş alıcılar kampanya sonunda aynı nihai indirimden yararlanır.",
+            CampaignUnitPrice = unitPrice,
+            AvailableStock = stock,
+            TotalPaidQuantity = 0,
+            MinPurchaseQuantity = minQty,
+            BaseDiscount = baseDiscount,
+            StartTimeUtc = startUtc,
+            DurationDays = durationDays,
+            FinalWindowMinutes = 60,
+            Status = CampaignStatus.Active,
+            IsFeatured = isFeatured,
+            PublishedAtUtc = startUtc.AddHours(-1),
+            DiscountTiers = tiers.Select(t => new CampaignDiscountTier
+            {
+                RequiredVolume = t.Volume,
+                DiscountPercentage = t.Discount
+            }).ToList()
+        });
+        await db.SaveChangesAsync();
     }
 
     private static async Task<ApplicationUser> EnsureUserAsync(UserManager<ApplicationUser> userManager, string email, string fullName, params string[] roles)

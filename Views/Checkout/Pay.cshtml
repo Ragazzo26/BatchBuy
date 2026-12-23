@@ -7,8 +7,14 @@
 <div class="row justify-content-center">
     <div class="col-lg-7">
         <div class="bb-card p-4">
-            <h3 class="fw-bold mb-1">Ödeme Simülasyonu</h3>
-            <p class="small text-muted mb-3">Sipariş #@Model.Id — @Model.Campaign.Title</p>
+            <div class="d-flex align-items-center gap-3 mb-3">
+                @{ var payImg = ImageHelper.GetPrimaryProductImageUrl(Model.Campaign.Product); }
+                <img src="@(payImg ?? ImageHelper.GetCategoryImageUrl(null))" alt="@Model.Campaign.Product.Name" width="68" height="68" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
+                <div>
+                    <h3 class="fw-bold mb-0">Ödeme Simülasyonu</h3>
+                    <p class="small text-muted mb-0">Sipariş #@Model.Id — @Model.Campaign.Title</p>
+                </div>
+            </div>
             <partial name="_SimulationNotice" />
 
             <table class="table table-sm mb-3">

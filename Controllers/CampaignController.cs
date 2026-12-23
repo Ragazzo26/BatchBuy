@@ -168,7 +168,7 @@ public class CampaignController : Controller
         var highestVolume = _discountService.GetHighestTierVolume(c.DiscountTiers);
         var highestDiscount = _discountService.GetHighestTierDiscount(c.BaseDiscount, c.DiscountTiers);
         var progress = _discountService.CalculateProgressPercent(paidVolume, highestVolume);
-        var primaryImg = c.Product.Images.Where(i => i.IsActive).OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder).FirstOrDefault();
+        var primaryImg = ImageHelper.GetPrimaryProductImageUrl(c.Product);
 
         return new CampaignCardViewModel
         {
@@ -178,7 +178,7 @@ public class CampaignController : Controller
             CategoryName = c.Product.Category.Name,
             SupplierName = c.SellerBusinessProfile.CompanyName,
             UnitSymbol = c.MeasurementUnit.Symbol,
-            ImageUrl = primaryImg is not null ? $"/uploads/products/{primaryImg.StoredFileName}" : null,
+            ImageUrl = primaryImg,
             ReferencePrice = c.Product.ReferenceUnitPrice,
             CampaignUnitPrice = c.CampaignUnitPrice,
             BaseDiscount = c.BaseDiscount,

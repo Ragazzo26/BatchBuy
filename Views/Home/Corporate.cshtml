@@ -5,11 +5,16 @@
 
 <div class="row g-4">
     <div class="col-lg-5">
-        <h2 class="bb-section-title mb-2">Kurumsal Çözümler</h2>
-        <p class="text-muted mb-3">Zincir işletmeler, oteller ve yüksek hacimli satın alma ekipleri için özel toplu alım kampanyaları oluşturuyoruz.</p>
+        <div class="sp-section overflow-hidden mb-3">
+            <img src="~/images/general/corporate-b2b.jpg" alt="Kurumsal B2B tedarik görüşmesi" width="640" height="360" class="w-100" style="aspect-ratio:16/9;object-fit:cover;" />
+            <div class="p-3">
+                <h2 class="h4 bb-section-title mb-2">Kurumsal Çözümler</h2>
+                <p class="text-muted small mb-0">Zincir işletmeler, oteller ve yüksek hacimli satın alma ekipleri için özel toplu alım kampanyaları oluşturuyoruz.</p>
+            </div>
+        </div>
         <partial name="_SimulationNotice" />
-        <div class="bb-card p-4">
-            <h6 class="fw-bold mb-3">Neden Kurumsal BatchBuy?</h6>
+        <div class="sp-section p-3">
+            <h6 class="fw-bold mb-2">Neden Kurumsal BatchBuy?</h6>
             <ul class="list-unstyled small text-muted mb-0 d-flex flex-column gap-2">
                 <li><i class="bi bi-check-circle text-bb-orange me-2"></i>Planlı tedarik ve kademeli fiyat avantajı</li>
                 <li><i class="bi bi-check-circle text-bb-orange me-2"></i>Birden fazla teslimat adresi desteği</li>
@@ -19,7 +24,7 @@
         </div>
     </div>
     <div class="col-lg-7">
-        <div class="bb-card p-4">
+        <div class="sp-section p-4">
             <h5 class="fw-bold mb-3">Teklif ve İletişim Formu</h5>
             <form asp-action="Corporate" method="post">
                 @Html.AntiForgeryToken()

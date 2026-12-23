@@ -2,53 +2,53 @@
     ViewData["Title"] = "Nasıl Çalışır?";
 }
 
-<h2 class="bb-section-title mb-2">BatchBuy Nasıl Çalışır?</h2>
-<p class="text-muted mb-4">Süreli toplu satın alma modeli, ödeme penceresi kuralları ve cashback sistemi hakkında bilmeniz gereken her şey.</p>
+<h2 class="bb-section-title mb-1">BatchBuy Nasıl Çalışır?</h2>
+<p class="text-muted small mb-3">Süreli toplu satın alma modeli, ödeme penceresi kuralları ve cashback sistemi hakkında bilmeniz gereken her şey.</p>
 
 <partial name="_SimulationNotice" />
 
 <div class="row g-3 mb-4">
     <div class="col-md-6 col-lg-3">
-        <div class="bb-card p-4 h-100">
-            <span class="badge bg-info text-dark mb-2">1. Gün (0 – 24. Saat)</span>
-            <h6 class="fw-bold">Rezervasyon veya Ödeme</h6>
-            <p class="small text-muted mb-0">Ücretsiz rezervasyon oluşturabilir, düzenleyebilir veya iptal edebilirsiniz. Dilerseniz hemen temel indirimle ödeme yapabilirsiniz. Rezervasyon stok ayırmaz.</p>
+        <div class="bb-card p-3 h-100 text-center">
+            <img src="~/images/illustrations/step-1-discover.svg" alt="Kampanyayı keşfet" width="120" height="96" class="mb-2" />
+            <h6 class="fw-bold">1. Kampanyayı Keşfet</h6>
+            <p class="small text-muted mb-0">Aktif toplu alım kampanyalarını inceleyin, baz indirimi ve hedef kademeleri karşılaştırın.</p>
         </div>
     </div>
     <div class="col-md-6 col-lg-3">
-        <div class="bb-card p-4 h-100">
-            <span class="badge bg-warning text-dark mb-2">2. Gün (24 – 48. Saat)</span>
-            <h6 class="fw-bold">Ödeme Penceresi</h6>
-            <p class="small text-muted mb-0">Mevcut rezervasyonlar ödenebilir; yeni alıcılar doğrudan ödeme yapar. Normal adet değişikliği ve ücretsiz iptal kapalıdır.</p>
+        <div class="bb-card p-3 h-100 text-center">
+            <img src="~/images/illustrations/step-2-join.svg" alt="Toplu alıma katıl" width="120" height="96" class="mb-2" />
+            <h6 class="fw-bold">2. Toplu Alıma Katıl</h6>
+            <p class="small text-muted mb-0">1. günde ücretsiz rezervasyon oluşturun veya hemen baz indirimle ödeme yapın.</p>
         </div>
     </div>
     <div class="col-md-6 col-lg-3">
-        <div class="bb-card p-4 h-100">
-            <span class="badge bg-primary mb-2">48. Saat Sonrası</span>
-            <h6 class="fw-bold">Doğrudan Ödeme</h6>
-            <p class="small text-muted mb-0">Ödenmemiş rezervasyonlar otomatik sona erer. Kampanya bitişine kadar yalnızca doğrudan ödeme kabul edilir.</p>
+        <div class="bb-card p-3 h-100 text-center">
+            <img src="~/images/illustrations/step-3-discount.svg" alt="Daha iyi indirim kazan" width="120" height="96" class="mb-2" />
+            <h6 class="fw-bold">3. Daha Yüksek İndirim</h6>
+            <p class="small text-muted mb-0">Toplam ödenmiş hacim büyüdükçe tüm alıcılar aynı nihai indirim oranına hak kazanır.</p>
         </div>
     </div>
     <div class="col-md-6 col-lg-3">
-        <div class="bb-card p-4 h-100">
-            <span class="badge bg-danger mb-2">Son 30 / 60 Dakika</span>
-            <h6 class="fw-bold">Son Dakika Penceresi</h6>
-            <p class="small text-muted mb-0">Kampanya süresini uzatmadan son katılım fırsatı sunar. Süre dolduğunda kampanya kapanır ve otomatik sonuçlanır.</p>
+        <div class="bb-card p-3 h-100 text-center">
+            <img src="~/images/illustrations/step-4-deliver.svg" alt="Ürünlerini teslim al" width="120" height="96" class="mb-2" />
+            <h6 class="fw-bold">4. Teslim Al &amp; Cashback</h6>
+            <p class="small text-muted mb-0">Teslimat tamamlandığında indirim farkı Cashback olarak hesabınızda kesinleşir.</p>
         </div>
     </div>
 </div>
 
-<div class="bb-card p-4 mb-4">
+<div class="sp-section p-4 mb-3">
     <h5 class="fw-bold mb-3">Cashback ile İade Arasındaki Fark</h5>
     <div class="row g-3">
         <div class="col-md-6">
-            <div class="border rounded p-3 h-100">
+            <div class="border rounded p-3 h-100 bg-light">
                 <h6 class="fw-bold text-success"><i class="bi bi-piggy-bank me-2"></i>Cashback</h6>
                 <p class="small text-muted mb-0">Kampanyada daha yüksek bir toplu indirim kademesine ulaşıldığında, ödenen temel indirimli tutar ile nihai indirimli tutar arasındaki farktır. Sipariş tamamlandığında kesinleşir.</p>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="border rounded p-3 h-100">
+            <div class="border rounded p-3 h-100 bg-light">
                 <h6 class="fw-bold text-danger"><i class="bi bi-arrow-counterclockwise me-2"></i>İade</h6>
                 <p class="small text-muted mb-0">Kampanya iptali veya itiraz kararı sonucunda alıcıya yapılan geri ödemedir. Sistem hiçbir koşulda aynı tutar için hem Cashback hem İade ödemez.</p>
             </div>

@@ -33,7 +33,7 @@ public class CheckoutController : Controller
         if (biz is null) return Challenge();
 
         var order = await _db.CampaignOrders
-            .Include(o => o.Campaign).ThenInclude(c => c.Product)
+            .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
             .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
             .Include(o => o.Campaign).ThenInclude(c => c.SellerBusinessProfile)
             .Include(o => o.Payments)

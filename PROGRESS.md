@@ -40,3 +40,10 @@ Root Folder: `C:\Users\Muhammad Gavin R\MVC\BatchBuy`
   - `dotnet build BatchBuy.sln`: **0 Warnings, 0 Errors**.
   - `dotnet test BatchBuy.sln`: **19/19 Passed** (2.3s).
   - SQL Server migration `20261223202556_InitialCreate` applied to `.\SQLEXPRESS` database `BatchBuy`.
+- **Visual Assets Upgrade (E-commerce Media)** — `[Tested]`
+  - 30 visual assets stored locally in `wwwroot/images/` (`banners/`, `categories/`, `products/`, `general/`, `illustrations/`).
+  - 14 original studio/editorial photos generated via `image-generator` (remaining 5 images reused matching category studio photos / crisp SVG placeholders after hitting image model 429 quota).
+  - `ImageHelper.cs` separates static demo assets (`demo/` → `/images/products/`) from user uploads (`/uploads/products/`).
+  - `DbInitializer.cs` idempotently seeds 12 distinct products (2 per category) with `ProductImage` rows and populated campaigns.
+  - Integrated consistently across Homepage, Categories, How It Works, Corporate, Campaign List/Details (with thumbnail gallery), Cart, Checkout, Buyer, Seller, and empty states.
+  - Release build verified: **0 Warnings, 0 Errors**.

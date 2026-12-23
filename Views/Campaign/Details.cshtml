@@ -31,21 +31,26 @@
         <div class="bb-card p-3 mb-3">
             @if (activeImages.Any())
             {
-                <img src="/uploads/products/@activeImages.First().StoredFileName" class="img-fluid rounded w-100" style="max-height:360px;object-fit:cover;" alt="@Model.Product.Name" />
+                <div class="rounded overflow-hidden mb-2" style="background:#f7f4f0;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;">
+                    <img id="mainProductImg" src="@ImageHelper.GetProductImageUrl(activeImages.First())" class="w-100 h-100" style="object-fit:contain;" alt="@Model.Product.Name" width="600" height="600" />
+                </div>
                 @if (activeImages.Count > 1)
                 {
                     <div class="d-flex gap-2 mt-2 flex-wrap">
                         @foreach (var img in activeImages)
                         {
-                            <img src="/uploads/products/@img.StoredFileName" class="rounded border" style="width:64px;height:64px;object-fit:cover;" alt="@Model.Product.Name" />
+                            var imgUrl = ImageHelper.GetProductImageUrl(img);
+                            <button type="button" class="btn p-0 border rounded overflow-hidden" style="width:64px;height:64px;background:#f7f4f0;" onclick="document.getElementById('mainProductImg').src='@imgUrl'">
+                                <img src="@imgUrl" class="w-100 h-100" style="object-fit:contain;" alt="@Model.Product.Name" width="64" height="64" />
+                            </button>
                         }
                     </div>
                 }
             }
             else
             {
-                <div class="bb-card-img-placeholder rounded" style="height:300px;">
-                    <i class="bi bi-box-seam"></i>
+                <div class="rounded overflow-hidden" style="background:#f7f4f0;aspect-ratio:1/1;">
+                    <img src="@ImageHelper.GetCategoryImageUrl(Model.Product.Category.Slug)" class="w-100 h-100" style="object-fit:cover;" alt="@Model.Product.Name" width="600" height="600" />
                 </div>
             }
         </div>

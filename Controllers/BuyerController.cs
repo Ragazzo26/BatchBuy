@@ -39,7 +39,7 @@ public class BuyerController : Controller
         if (biz is null) return RedirectToAction("Profile", "Business");
 
         var orders = await _db.CampaignOrders
-            .Include(o => o.Campaign).ThenInclude(c => c.Product)
+            .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
             .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
             .Include(o => o.Campaign).ThenInclude(c => c.SellerBusinessProfile)
             .Include(o => o.Payments)

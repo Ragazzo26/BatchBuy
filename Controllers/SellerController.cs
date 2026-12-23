@@ -53,7 +53,7 @@ public class SellerController : Controller
         if (biz is null) return RedirectToAction("Profile", "Business");
 
         var campaigns = await _db.Campaigns
-            .Include(c => c.Product)
+            .Include(c => c.Product).ThenInclude(p => p.Images)
             .Include(c => c.MeasurementUnit)
             .Include(c => c.DiscountTiers)
             .Include(c => c.Orders).ThenInclude(o => o.Payments)
@@ -375,6 +375,7 @@ public class SellerController : Controller
         if (biz is null) return Challenge();
 
         var orders = await _db.CampaignOrders
+            .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
             .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
             .Include(o => o.BusinessProfile)
             .Include(o => o.Payments)

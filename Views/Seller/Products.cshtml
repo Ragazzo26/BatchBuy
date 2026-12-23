@@ -72,11 +72,15 @@
             <div class="bb-card h-100 d-flex flex-column">
                 @if (img is not null)
                 {
-                    <img src="/uploads/products/@img.StoredFileName" class="bb-card-img" alt="@p.Name" />
+                    <div style="aspect-ratio:1/1;background:#f7f4f0;overflow:hidden;">
+                        <img src="@ImageHelper.GetProductImageUrl(img)" class="w-100 h-100" style="object-fit:contain;padding:8px;" alt="@p.Name" width="400" height="400" loading="lazy" />
+                    </div>
                 }
                 else
                 {
-                    <div class="bb-card-img-placeholder"><i class="bi bi-image"></i></div>
+                    <div style="aspect-ratio:1/1;background:#f7f4f0;overflow:hidden;">
+                        <img src="@ImageHelper.GetCategoryImageUrl(p.Category.Slug)" class="w-100 h-100" style="object-fit:cover;" alt="@p.Name" width="400" height="400" loading="lazy" />
+                    </div>
                 }
                 <div class="p-3 d-flex flex-column flex-grow-1">
                     <div class="d-flex justify-content-between mb-1">
