@@ -84,7 +84,7 @@ public class AdminActionLog
     public string TargetType { get; set; } = string.Empty;
     public string TargetId { get; set; } = string.Empty;
     public string Action { get; set; } = string.Empty;
-    public string Reason { get; set; } = string.Empty;
+    public string? Reason { get; set; }
     public string? Details { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

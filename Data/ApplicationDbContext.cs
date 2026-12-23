@@ -407,7 +407,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.TargetType).HasMaxLength(80).IsRequired();
             e.Property(x => x.TargetId).HasMaxLength(80).IsRequired();
             e.Property(x => x.Action).HasMaxLength(100).IsRequired();
-            e.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+            e.Property(x => x.Reason).HasMaxLength(1000);
             e.Property(x => x.Details).HasMaxLength(2000);
             e.HasIndex(x => x.CreatedAtUtc);
         });

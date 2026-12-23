@@ -3,49 +3,47 @@
     ViewData["Title"] = "Ana Sayfa";
 }
 
-<!-- 1. Shopee-style Hero Banner + 2 Side Promo Banners with real photography -->
-<section class="row g-2 mb-2">
-    <div class="col-lg-8">
-        <div class="sp-banner-main h-100 position-relative p-0" style="min-height:260px;">
-            <img src="~/images/banners/hero-wholesale.jpg" alt="Toplu alım ürünleri" fetchpriority="high" width="1200" height="520"
-                 class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;object-position:center;" />
-            <div class="position-relative h-100 d-flex flex-column justify-content-center p-4 p-md-5"
-                 style="background:linear-gradient(90deg, rgba(215,50,17,0.92) 0%, rgba(238,77,45,0.82) 48%, rgba(238,77,45,0.12) 100%);">
-                <div class="small fw-semibold text-uppercase mb-1 text-white" style="opacity:0.95;letter-spacing:0.06em;">B2B Toplu Satın Alma</div>
-                <h1 class="fw-bold mb-2 text-white" style="font-size:clamp(1.55rem,2.8vw,2.25rem);max-width:440px;">İşletmeniz İçin Daha Avantajlı Alışveriş</h1>
-                <p class="mb-3 text-white" style="max-width:410px;opacity:0.95;">
-                    Birlikte alın, daha az ödeyin. Toplam ödenmiş hacim büyüdükçe tüm katılımcılar aynı nihai indirimi alır.
-                </p>
-                <div class="d-flex flex-wrap gap-2">
-                    <a asp-controller="Campaign" asp-action="Index" class="btn btn-light text-bb-orange fw-bold px-4 rounded-1">
-                        Kampanyaları Keşfet
-                    </a>
-                    <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-outline-light fw-semibold px-3 rounded-1">
-                        Nasıl Çalışır?
-                    </a>
-                </div>
+<!-- 1. Shopee-style Hero Banner + 2 Side Promo Banners (exact 2:1 flush edges) -->
+<section class="sp-hero-grid mb-2">
+    <div class="sp-banner-main position-relative p-0" style="min-height:276px;">
+        <img src="~/images/banners/hero-wholesale.jpg" alt="Toplu alım ürünleri" fetchpriority="high" width="1200" height="520"
+             class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;object-position:center;" />
+        <div class="position-relative h-100 d-flex flex-column justify-content-center p-4 p-md-5"
+             style="background:linear-gradient(90deg, rgba(215,50,17,0.92) 0%, rgba(238,77,45,0.82) 48%, rgba(238,77,45,0.12) 100%);">
+            <div class="small fw-semibold text-uppercase mb-1 text-white" style="opacity:0.95;letter-spacing:0.06em;">B2B Toplu Satın Alma</div>
+            <h1 class="fw-bold mb-2 text-white" style="font-size:clamp(1.55rem,2.8vw,2.25rem);max-width:440px;">İşletmeniz İçin Daha Avantajlı Alışveriş</h1>
+            <p class="mb-3 text-white" style="max-width:410px;opacity:0.95;">
+                Birlikte alın, daha az ödeyin. Toplam ödenmiş hacim büyüdükçe tüm katılımcılar aynı nihai indirimi alır.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Campaign" asp-action="Index" class="btn btn-light text-bb-orange fw-bold px-4 rounded-1">
+                    Kampanyaları Keşfet
+                </a>
+                <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-outline-light fw-semibold px-3 rounded-1">
+                    Nasıl Çalışır?
+                </a>
             </div>
         </div>
     </div>
-    <div class="col-lg-4 d-flex flex-column gap-2">
-        <a asp-controller="Home" asp-action="HowItWorks" class="sp-banner-side position-relative overflow-hidden p-0 flex-fill" style="min-height:126px;">
+    <div class="sp-hero-side-stack">
+        <a asp-controller="Home" asp-action="HowItWorks" class="sp-banner-side position-relative overflow-hidden p-0">
             <img src="~/images/banners/banner-cashback.jpg" alt="Toplu alım avantajı" width="600" height="260"
                  class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;" />
             <div class="position-relative h-100 d-flex flex-column justify-content-center p-3 text-white"
                  style="background:linear-gradient(90deg, rgba(20,90,82,0.9) 0%, rgba(20,90,82,0.55) 75%, rgba(20,90,82,0.2) 100%);">
                 <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Cashback Güvencesi</div>
                 <div class="fs-6 fw-bold">Üst kademeye çıkarsa fark iade</div>
-                <div class="small" style="opacity:0.92;">Detayları incele →</div>
+                <div class="small" style="opacity:0.92;">Detayları incele</div>
             </div>
         </a>
-        <a asp-controller="Account" asp-action="Register" class="sp-banner-side position-relative overflow-hidden p-0 flex-fill" style="min-height:126px;">
+        <a asp-controller="Account" asp-action="Register" class="sp-banner-side position-relative overflow-hidden p-0">
             <img src="~/images/banners/banner-supplier.jpg" alt="Tedarikçilere özel toptan satış" width="600" height="260"
                  class="w-100 h-100 position-absolute top-0 start-0" style="object-fit:cover;" />
             <div class="position-relative h-100 d-flex flex-column justify-content-center p-3 text-white"
                  style="background:linear-gradient(90deg, rgba(168,78,0,0.9) 0%, rgba(168,78,0,0.55) 75%, rgba(168,78,0,0.2) 100%);">
                 <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Tedarikçilere Özel</div>
                 <div class="fs-6 fw-bold">Tek kampanyada yüksek hacim</div>
-                <div class="small" style="opacity:0.92;">Satıcı başvurusu yap →</div>
+                <div class="small" style="opacity:0.92;">Satıcı başvurusu yap</div>
             </div>
         </a>
     </div>

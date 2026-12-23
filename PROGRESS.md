@@ -56,4 +56,10 @@ Root Folder: `C:\Users\Muhammad Gavin R\MVC\BatchBuy`
   - Implemented environment-aware payment lock (`appsettings.Production.json`: `Payments:AllowTestPayments=false`, enforced server-side in `CheckoutController.Simulate`).
   - Added security response headers (CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy), rate limiting (`sensitive` policy), and `CookieSecurePolicy.Always` in Production.
   - Documented SQL Server backup/restore/verification and Production encrypted connection requirements in `README.md`.
-  - Release build & tests verified: **0 Warnings, 0 Errors, 19/19 Passed (107 ms)**.
+  - Release build & tests verified: **0 Warnings, 0 Errors, 19/19 Passed (111 ms)**.
+- **UI Refinement, DESIGN.md & Admin Approval Reasons** — `[Tested]`
+  - Created `DESIGN.md` defining BatchBuy's marketplace direction (`ENERGY 2 / RHYTHM 2 / MOTION 1`).
+  - Fixed homepage hero 2:1 flush grid alignment (`sp-hero-grid`), equal-height right stacked banners, and removed decorative arrows (`→`).
+  - Rebuilt `Views/Home/HowItWorks.cshtml` with standardized 4-column illustration frames (`128×104`), equal-height step cards, flattened `Cashback` vs `İade` comparison cards (removed nested boxes), and removed the `Test Ortamı` banner from the informational page.
+  - Updated `AdminActionLog.Reason` to nullable (`20261223233040_MakeAdminActionLogReasonNullable` applied cleanly to `.\SQLEXPRESS`).
+  - Enforced conditional Admin reason validation: optional for `Onayla` / `Reactivate`, required for `Reddet` / `Ek Bilgi Gerekli` / `Suspend` (both client JS and server-side).

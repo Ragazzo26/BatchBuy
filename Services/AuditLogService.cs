@@ -18,7 +18,7 @@ public class AuditLogService
         string targetType,
         string targetId,
         string action,
-        string reason,
+        string? reason,
         string? details = null)
     {
         _db.AdminActionLogs.Add(new AdminActionLog
@@ -28,7 +28,7 @@ public class AuditLogService
             TargetType = targetType,
             TargetId = targetId,
             Action = action,
-            Reason = string.IsNullOrWhiteSpace(reason) ? "Belirtilmedi" : reason.Trim(),
+            Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
             Details = details,
             CreatedAtUtc = DateTime.UtcNow
         });

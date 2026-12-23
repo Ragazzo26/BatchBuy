@@ -107,15 +107,15 @@
                                 }
                             </div>
                         }
-                        <form asp-action="ReviewVerification" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="İşletme doğrulama kararını kaydetmek istiyor musunuz?">
+                        <form asp-action="ReviewVerification" method="post" class="d-flex flex-wrap gap-1 mt-2 js-review-form" data-confirm="İşletme doğrulama kararını kaydetmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="businessProfileId" value="@b.Id" />
-                            <select name="status" class="form-select form-select-sm" style="max-width:140px;">
+                            <select name="status" class="form-select form-select-sm js-review-status" style="max-width:140px;">
                                 <option value="Approved">Onayla</option>
                                 <option value="Rejected">Reddet</option>
                                 <option value="MoreInformationRequired">Ek Bilgi</option>
                             </select>
-                            <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Karar gerekçesi..." required />
+                            <input type="text" name="reason" class="form-control form-control-sm flex-fill js-review-reason" style="min-width:140px;" placeholder="Gerekçe (onay için isteğe bağlı)..." />
                             <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
                         </form>
                     </div>
@@ -141,15 +141,15 @@
                             <span class="badge @a.Status.ToBadgeCssClass()">@a.Status.ToTurkishLabel()</span>
                         </div>
                         <div class="text-muted">@a.ApplicationNote</div>
-                        <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
+                        <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2 js-review-form" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="applicationId" value="@a.Id" />
-                            <select name="status" class="form-select form-select-sm" style="max-width:140px;">
+                            <select name="status" class="form-select form-select-sm js-review-status" style="max-width:140px;">
                                 <option value="Approved">Onayla</option>
                                 <option value="Rejected">Reddet</option>
                                 <option value="MoreInformationRequired">Ek Bilgi</option>
                             </select>
-                            <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Karar gerekçesi..." required />
+                            <input type="text" name="reason" class="form-control form-control-sm flex-fill js-review-reason" style="min-width:140px;" placeholder="Gerekçe (onay için isteğe bağlı)..." />
                             <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
                         </form>
                     </div>
@@ -330,7 +330,7 @@
                         <form asp-action="ToggleUserActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Kullanıcı hesap durumunu değiştirmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="userId" value="@u.Id" />
-                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Gerekçe..." required />
+                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="@(u.IsActive ? "Askıya alma gerekçesi..." : "Aktifleştirme notu (isteğe bağlı)...")" @(u.IsActive ? "required" : "") />
                             <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
                                 @(u.IsActive ? "Askıya Al" : "Aktifleştir")
                             </button>
@@ -446,7 +446,7 @@
                             <td>@log.ActorEmail</td>
                             <td>@log.TargetType #@log.TargetId</td>
                             <td><span class="badge bg-light text-dark border">@log.Action</span></td>
-                            <td>@log.Reason @if (!string.IsNullOrEmpty(log.Details)) { <span class="text-muted">(@log.Details)</span> }</td>
+                            <td>@(string.IsNullOrEmpty(log.Reason) ? "(Belirtilmedi)" : log.Reason) @if (!string.IsNullOrEmpty(log.Details)) { <span class="text-muted">(@log.Details)</span> }</td>
                         </tr>
                     }
                 </tbody>
@@ -454,3 +454,22 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('.js-review-form').forEach(function (form) {
+                var sel = form.querySelector('.js-review-status');
+                var input = form.querySelector('.js-review-reason');
+                if (!sel || !input) return;
+                function sync() {
+                    var needsReason = sel.value !== 'Approved';
+                    input.required = needsReason;
+                    input.placeholder = needsReason ? 'Gerekçe zorunludur...' : 'Gerekçe (onay için isteğe bağlı)...';
+                }
+                sel.addEventListener('change', sync);
+                sync();
+            });
+        })();
+    </script>
+}

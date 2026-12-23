@@ -101,11 +101,11 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ReviewVerification(int businessProfileId, VerificationStatus status, string reason)
+    public async Task<IActionResult> ReviewVerification(int businessProfileId, VerificationStatus status, string? reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
+        if (status != VerificationStatus.Approved && string.IsNullOrWhiteSpace(reason))
         {
-            TempData["ErrorMessage"] = "Karar gerekçesi zorunludur.";
+            TempData["ErrorMessage"] = "Red veya ek bilgi kararı için gerekçe zorunludur.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -113,8 +113,9 @@ public class AdminController : Controller
         var admin = await _userManager.GetUserAsync(User);
         if (biz is null || admin is null) return NotFound();
 
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         biz.VerificationStatus = status;
-        biz.VerificationReviewNote = reason.Trim();
+        biz.VerificationReviewNote = trimmedReason;
         biz.VerificationReviewedByUserId = admin.Id;
         biz.VerificationReviewedAtUtc = DateTime.UtcNow;
 
@@ -123,13 +124,15 @@ public class AdminController : Controller
             UserId = biz.UserId,
             Type = NotificationType.VerificationUpdated,
             Title = "İşletme Doğrulama Durumu Güncellendi",
-            Message = $"Doğrulama durumunuz: {status.ToTurkishLabel()}. Not: {reason.Trim()}",
+            Message = trimmedReason is null
+                ? $"Doğrulama durumunuz: {status.ToTurkishLabel()}."
+                : $"Doğrulama durumunuz: {status.ToTurkishLabel()}. Not: {trimmedReason}",
             TargetUrl = "/Business/Profile",
             CreatedAtUtc = DateTime.UtcNow
         });
 
         await _db.SaveChangesAsync();
-        await _audit.LogAsync(admin.Id, admin.Email!, "BusinessProfile", biz.Id.ToString(), $"Verification:{status}", reason.Trim());
+        await _audit.LogAsync(admin.Id, admin.Email!, "BusinessProfile", biz.Id.ToString(), $"Verification:{status}", trimmedReason);
 
         TempData["SuccessMessage"] = "İşletme doğrulama kararı kaydedildi.";
         return RedirectToAction(nameof(Index));
@@ -137,11 +140,11 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ReviewSellerApplication(int applicationId, SellerApplicationStatus status, string reason)
+    public async Task<IActionResult> ReviewSellerApplication(int applicationId, SellerApplicationStatus status, string? reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
+        if (status != SellerApplicationStatus.Approved && string.IsNullOrWhiteSpace(reason))
         {
-            TempData["ErrorMessage"] = "Karar gerekçesi zorunludur.";
+            TempData["ErrorMessage"] = "Red veya ek bilgi kararı için gerekçe zorunludur.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -149,8 +152,9 @@ public class AdminController : Controller
         var admin = await _userManager.GetUserAsync(User);
         if (app is null || admin is null) return NotFound();
 
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         app.Status = status;
-        app.ReviewNote = reason.Trim();
+        app.ReviewNote = trimmedReason;
         app.ReviewedByUserId = admin.Id;
         app.ReviewedAtUtc = DateTime.UtcNow;
 
@@ -164,13 +168,15 @@ public class AdminController : Controller
             UserId = app.BusinessProfile.UserId,
             Type = NotificationType.VerificationUpdated,
             Title = "Satıcı Başvurusu Güncellendi",
-            Message = $"Satıcı başvurunuz: {status.ToTurkishLabel()}. Not: {reason.Trim()}",
+            Message = trimmedReason is null
+                ? $"Satıcı başvurunuz: {status.ToTurkishLabel()}."
+                : $"Satıcı başvurunuz: {status.ToTurkishLabel()}. Not: {trimmedReason}",
             TargetUrl = "/Business/Profile",
             CreatedAtUtc = DateTime.UtcNow
         });
 
         await _db.SaveChangesAsync();
-        await _audit.LogAsync(admin.Id, admin.Email!, "SellerApplication", app.Id.ToString(), $"Review:{status}", reason.Trim());
+        await _audit.LogAsync(admin.Id, admin.Email!, "SellerApplication", app.Id.ToString(), $"Review:{status}", trimmedReason);
 
         TempData["SuccessMessage"] = "Satıcı başvuru kararı kaydedildi.";
         return RedirectToAction(nameof(Index));
@@ -252,14 +258,8 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleUserActive(string userId, string reason)
+    public async Task<IActionResult> ToggleUserActive(string userId, string? reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            TempData["ErrorMessage"] = "Askıya alma / aktifleştirme gerekçesi zorunludur.";
-            return RedirectToAction(nameof(Index));
-        }
-
         var admin = await _userManager.GetUserAsync(User);
         var target = await _userManager.FindByIdAsync(userId);
         if (admin is null || target is null) return NotFound();
@@ -270,13 +270,21 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        bool isSuspending = target.IsActive;
+        if (isSuspending && string.IsNullOrWhiteSpace(reason))
+        {
+            TempData["ErrorMessage"] = "Hesabı askıya almak için gerekçe zorunludur.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         target.IsActive = !target.IsActive;
-        target.SuspensionReason = target.IsActive ? null : reason.Trim();
+        target.SuspensionReason = target.IsActive ? null : trimmedReason;
         target.SuspendedAtUtc = target.IsActive ? null : DateTime.UtcNow;
         await _userManager.UpdateSecurityStampAsync(target);
         await _userManager.UpdateAsync(target);
 
-        await _audit.LogAsync(admin.Id, admin.Email!, "ApplicationUser", target.Id, target.IsActive ? "Reactivate" : "Suspend", reason.Trim());
+        await _audit.LogAsync(admin.Id, admin.Email!, "ApplicationUser", target.Id, target.IsActive ? "Reactivate" : "Suspend", trimmedReason);
         TempData["SuccessMessage"] = target.IsActive ? "Hesap yeniden aktifleştirildi." : "Hesap askıya alındı.";
         return RedirectToAction(nameof(Index));
     }

@@ -53,7 +53,6 @@ namespace BatchBuy.Migrations
                         .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("Reason")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 

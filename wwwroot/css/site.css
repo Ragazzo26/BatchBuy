@@ -323,6 +323,105 @@ input[type="radio"] {
 }
 
 /* Hero Banner Strip */
+/* Standardized Hero & Right Stacked Banners (exact equal overall height) */
+.sp-hero-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+
+@media (max-width: 991.98px) {
+  .sp-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sp-hero-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+
+.sp-hero-side-stack .sp-banner-side {
+  flex: 1 1 0;
+  min-height: 132px;
+}
+
+/* Standardized 4-step How It Works cards */
+.bb-step-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-hairline);
+  border-radius: 4px;
+  padding: 1.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  height: 100%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.bb-step-media {
+  width: 128px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+  flex-shrink: 0;
+}
+
+.bb-step-media img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.bb-step-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--sp-ink);
+  margin-bottom: 0.5rem;
+}
+
+.bb-step-desc {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--sp-ink-secondary);
+  margin-bottom: 0;
+}
+
+/* Flat comparison cards (no nested box-in-box!) */
+.bb-compare-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-hairline);
+  border-radius: 4px;
+  padding: 1.5rem;
+  height: 100%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.bb-compare-card-cashback {
+  border-top: 3px solid #1f7a4c;
+}
+
+.bb-compare-card-refund {
+  border-top: 3px solid #b42318;
+}
+
+.bb-compare-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
 .sp-banner-main {
   background: linear-gradient(120deg, #ee4d2d 0%, #ff7337 65%, #ffa052 100%);
   color: #fff;
