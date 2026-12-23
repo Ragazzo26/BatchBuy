@@ -1,6 +1,20 @@
-<div class="bb-notice mb-3 d-flex align-items-start gap-2">
-    <i class="bi bi-info-circle text-bb-orange mt-1" aria-hidden="true"></i>
-    <div>
-        <strong>Akademik Simülasyon:</strong> Ödeme bekletme, işletme doğrulama, satıcı onayı ve belge inceleme süreçleri simülasyondur. Gerçek kart bilgisi toplanmaz ve gerçek para transferi yapılmaz.
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@if (Env.IsDevelopment() && Config.GetValue<bool>("Payments:AllowTestPayments"))
+{
+    <div class="bb-notice mb-3 d-flex align-items-start gap-2">
+        <i class="bi bi-info-circle text-bb-orange mt-1" aria-hidden="true"></i>
+        <div>
+            <strong>Test Ortamı:</strong> Gerçek kart bilgisi toplanmaz ve gerçek para transferi yapılmaz. Ödeme ve aktarım kayıtları test amaçlıdır.
+        </div>
     </div>
-</div>
+}
+else if (!Config.GetValue<bool>("Payments:AllowTestPayments") && Config["Payments:Provider"] == "None")
+{
+    <div class="bb-notice mb-3 d-flex align-items-start gap-2">
+        <i class="bi bi-shield-exclamation text-bb-orange mt-1" aria-hidden="true"></i>
+        <div>
+            Ödeme yöntemi şu anda kullanılamıyor. Canlı tahsilat işlemleri yalnızca onaylı bir ödeme sağlayıcısı yapılandırıldığında etkinleştirilir.
+        </div>
+    </div>
+}

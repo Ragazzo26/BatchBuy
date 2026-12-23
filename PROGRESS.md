@@ -47,3 +47,13 @@ Root Folder: `C:\Users\Muhammad Gavin R\MVC\BatchBuy`
   - `DbInitializer.cs` idempotently seeds 12 distinct products (2 per category) with `ProductImage` rows and populated campaigns.
   - Integrated consistently across Homepage, Categories, How It Works, Corporate, Campaign List/Details (with thumbnail gallery), Cart, Checkout, Buyer, Seller, and empty states.
   - Release build verified: **0 Warnings, 0 Errors**.
+- **Professionalization, Admin UI Fix & Security Hardening** — `[Tested]`
+  - Fixed `Hesabım` dropdown white-on-white invisible items (root cause: `.sp-topbar a` rule overriding `.dropdown-item` color) and added `z-index: 1085`.
+  - Fixed stretched `Satıcı Başvuruları` panel by switching to `align-items-start` and natural panel heights.
+  - Added centralized BatchBuy logo (`wwwroot/images/general/batchbuy-logo.png` via `ImageHelper.BrandLogoUrl`) across Navbar, Footer, Favicon, Login, and Register.
+  - Added clickable Admin KPI cards with concise Turkish descriptions, anchor links, and confirmation dialogs for irreversible actions.
+  - Removed all `Akademik Simülasyon` / `Simülasyon` wording across `Views/`, `Controllers/`, and `Services/`.
+  - Implemented environment-aware payment lock (`appsettings.Production.json`: `Payments:AllowTestPayments=false`, enforced server-side in `CheckoutController.Simulate`).
+  - Added security response headers (CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy), rate limiting (`sensitive` policy), and `CookieSecurePolicy.Always` in Production.
+  - Documented SQL Server backup/restore/verification and Production encrypted connection requirements in `README.md`.
+  - Release build & tests verified: **0 Warnings, 0 Errors, 19/19 Passed (107 ms)**.

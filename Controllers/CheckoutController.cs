@@ -4,6 +4,7 @@ using BatchBuy.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace BatchBuy.Controllers;
@@ -14,16 +15,25 @@ public class CheckoutController : Controller
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly OrderPaymentService _orderPaymentService;
+    private readonly IWebHostEnvironment _env;
+    private readonly IConfiguration _config;
 
     public CheckoutController(
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
-        OrderPaymentService orderPaymentService)
+        OrderPaymentService orderPaymentService,
+        IWebHostEnvironment env,
+        IConfiguration config)
     {
         _db = db;
         _userManager = userManager;
         _orderPaymentService = orderPaymentService;
+        _env = env;
+        _config = config;
     }
+
+    private bool IsTestPaymentAllowed()
+        => _env.IsDevelopment() && _config.GetValue<bool>("Payments:AllowTestPayments");
 
     [HttpGet]
     public async Task<IActionResult> Pay(int orderId)
@@ -40,13 +50,22 @@ public class CheckoutController : Controller
             .FirstOrDefaultAsync(o => o.Id == orderId && o.BusinessProfileId == biz.Id);
 
         if (order is null) return NotFound();
+        ViewBag.TestPaymentsAllowed = IsTestPaymentAllowed();
         return View(order);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("sensitive")]
     public async Task<IActionResult> Simulate(int orderId, bool succeed)
     {
+        // Hard server-side lock: never allow fake/test payments outside Development or when disabled
+        if (!IsTestPaymentAllowed())
+        {
+            TempData["ErrorMessage"] = "Ödeme yöntemi şu anda kullanılamıyor.";
+            return RedirectToAction(nameof(Pay), new { orderId });
+        }
+
         var uid = _userManager.GetUserId(User);
         var biz = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == uid);
         if (biz is null) return Challenge();

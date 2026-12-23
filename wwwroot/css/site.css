@@ -70,7 +70,7 @@ input[type="radio"] {
   padding: 0.35rem 0;
 }
 
-.sp-topbar a,
+.sp-topbar a:not(.dropdown-item),
 .sp-topbar button.sp-top-link {
   color: rgba(255, 255, 255, 0.94);
   text-decoration: none;
@@ -80,10 +80,68 @@ input[type="radio"] {
   padding: 0;
 }
 
-.sp-topbar a:hover,
+.sp-topbar a:not(.dropdown-item):hover,
 .sp-topbar button.sp-top-link:hover {
   color: #fff;
   opacity: 0.85;
+}
+
+/* Fix: ensure Bootstrap dropdown menu items stay readable & properly positioned above sticky elements */
+.sp-topbar .dropdown-menu {
+  z-index: 1085;
+  min-width: 210px;
+  padding: 0.35rem 0;
+  margin-top: 0.4rem !important;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  background-color: #ffffff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.sp-topbar .dropdown-menu .dropdown-item {
+  color: #222222 !important;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  opacity: 1 !important;
+}
+
+.sp-topbar .dropdown-menu .dropdown-item:hover,
+.sp-topbar .dropdown-menu .dropdown-item:focus {
+  background-color: #fff5f1;
+  color: #ee4d2d !important;
+  opacity: 1 !important;
+}
+
+.sp-topbar .dropdown-menu .dropdown-item.text-bb-orange {
+  color: #d73211 !important;
+}
+
+.sp-brand-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.sp-brand-logo {
+  height: 34px;
+  width: auto;
+  display: block;
+}
+
+.admin-metric-card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.admin-metric-card:hover {
+  border-color: var(--sp-primary);
+  transform: translateY(-1px);
+  color: inherit;
 }
 
 .sp-topbar-sep {

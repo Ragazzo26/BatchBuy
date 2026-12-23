@@ -194,7 +194,7 @@ public class BusinessController : Controller
         }
 
         await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = "Doğrulama belgesi güvenli olarak yüklendi (akademik simülasyon).";
+        TempData["SuccessMessage"] = "Doğrulama belgesi güvenli olarak yüklendi.";
         return RedirectToAction(nameof(Profile));
     }
 

@@ -365,11 +365,11 @@ public class OrderPaymentService
                 Amount = serverAmount,
                 Status = PaymentStatus.Failed,
                 SimulationReference = $"SIM-FAIL-{Guid.NewGuid():N}"[..20],
-                FailureReason = "Akademik simülasyon: Kullanıcı başarısız ödeme senaryosunu seçti.",
+                FailureReason = "Test ödemesi: Başarısız ödeme senaryosu seçildi.",
                 AttemptedAtUtc = DateTime.UtcNow
             });
             await _db.SaveChangesAsync(ct);
-            return new OperationResult(false, "Ödeme simülasyonu başarısız olarak kaydedildi. Siparişiniz ödenmemiş durumda bekliyor; tekrar deneyebilirsiniz.");
+            return new OperationResult(false, "Test ödemesi başarısız olarak kaydedildi. Siparişiniz ödenmemiş durumda bekliyor; tekrar deneyebilirsiniz.");
         }
 
         // Transaction-safe successful payment confirmation with concurrency retries
@@ -458,8 +458,8 @@ public class OrderPaymentService
                 {
                     UserId = order.BusinessProfile.UserId,
                     Type = NotificationType.PaymentConfirmed,
-                    Title = "Ödeme Onaylandı (Simülasyon)",
-                    Message = $"'{campaign.Title}' kampanyasındaki #{order.Id} siparişiniz için {CurrencyHelper.FormatTry(amount)} tutarındaki simülasyon ödemeniz yönetici kontrolüne alındı.",
+                    Title = "Ödeme Onaylandı (Test)",
+                    Message = $"'{campaign.Title}' kampanyasındaki #{order.Id} siparişiniz için {CurrencyHelper.FormatTry(amount)} tutarındaki test ödemesi kaydedildi.",
                     TargetUrl = "/Buyer",
                     CreatedAtUtc = now
                 });
@@ -472,7 +472,7 @@ public class OrderPaymentService
                 await _db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
 
-                return new OperationResult(true, $"Ödeme simülasyonu başarılı! {CurrencyHelper.FormatTry(amount)} tutarındaki ödemeniz yönetici kontrolünde tutulmaktadır.", order.Id);
+                return new OperationResult(true, $"Test ödemesi kaydedildi. {CurrencyHelper.FormatTry(amount)} tutarındaki kayıt yönetici kontrolündedir.", order.Id);
             }
             catch (DbUpdateConcurrencyException)
             {

@@ -1,7 +1,8 @@
 @model CampaignOrder
 @{
-    ViewData["Title"] = "Simülasyon Ödeme";
+    ViewData["Title"] = "Ödeme";
     var serverAmount = CurrencyHelper.CalculateAmount(Model.Quantity, Model.Campaign.CampaignUnitPrice, Model.Campaign.BaseDiscount);
+    bool testPaymentsAllowed = ViewBag.TestPaymentsAllowed == true;
 }
 
 <div class="row justify-content-center">
@@ -11,7 +12,7 @@
                 @{ var payImg = ImageHelper.GetPrimaryProductImageUrl(Model.Campaign.Product); }
                 <img src="@(payImg ?? ImageHelper.GetCategoryImageUrl(null))" alt="@Model.Campaign.Product.Name" width="68" height="68" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
                 <div>
-                    <h3 class="fw-bold mb-0">Ödeme Simülasyonu</h3>
+                    <h3 class="fw-bold mb-0">Ödeme Özeti</h3>
                     <p class="small text-muted mb-0">Sipariş #@Model.Id — @Model.Campaign.Title</p>
                 </div>
             </div>
@@ -35,7 +36,7 @@
                     <td class="text-end">%@Model.Campaign.BaseDiscount.ToString("N2")</td>
                 </tr>
                 <tr class="table-light">
-                    <td class="fw-bold">Ödenecek Tutar (Simülasyon)</td>
+                    <td class="fw-bold">Ödenecek Tutar</td>
                     <td class="fw-bold text-end text-bb-orange fs-5">@CurrencyHelper.FormatTry(serverAmount)</td>
                 </tr>
             </table>
@@ -44,24 +45,33 @@
 
             @if (Model.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment)
             {
-                <div class="d-flex flex-wrap gap-2 mt-3">
-                    <form asp-action="Simulate" method="post" class="flex-fill">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="orderId" value="@Model.Id" />
-                        <input type="hidden" name="succeed" value="true" />
-                        <button type="submit" class="btn btn-success w-100 py-2">
-                            <i class="bi bi-check-circle me-2"></i>Başarılı Ödeme Simüle Et
-                        </button>
-                    </form>
-                    <form asp-action="Simulate" method="post" class="flex-fill">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="orderId" value="@Model.Id" />
-                        <input type="hidden" name="succeed" value="false" />
-                        <button type="submit" class="btn btn-outline-danger w-100 py-2">
-                            <i class="bi bi-x-circle me-2"></i>Başarısız Ödeme Simüle Et
-                        </button>
-                    </form>
-                </div>
+                @if (testPaymentsAllowed)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <form asp-action="Simulate" method="post" class="flex-fill">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="orderId" value="@Model.Id" />
+                            <input type="hidden" name="succeed" value="true" />
+                            <button type="submit" class="btn btn-success w-100 py-2">
+                                <i class="bi bi-check-circle me-2"></i>Başarılı Test Ödemesi
+                            </button>
+                        </form>
+                        <form asp-action="Simulate" method="post" class="flex-fill">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="orderId" value="@Model.Id" />
+                            <input type="hidden" name="succeed" value="false" />
+                            <button type="submit" class="btn btn-outline-danger w-100 py-2">
+                                <i class="bi bi-x-circle me-2"></i>Başarısız Test Ödemesi
+                            </button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-warning small mb-0">
+                        <i class="bi bi-shield-exclamation me-1"></i>Ödeme yöntemi şu anda kullanılamıyor. Canlı ödeme sağlayıcısı yapılandırılana kadar tahsilat işlemi yapılamaz.
+                    </div>
+                }
             }
             else
             {

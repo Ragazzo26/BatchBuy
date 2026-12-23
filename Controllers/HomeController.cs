@@ -94,7 +94,7 @@ public class HomeController : Controller
         });
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = "Kurumsal talebiniz başarıyla alındı. Akademik simülasyon kapsamında yönetici paneline iletildi.";
+        TempData["SuccessMessage"] = "Kurumsal talebiniz başarıyla alındı ve yönetici paneline iletildi.";
         return RedirectToAction(nameof(Corporate));
     }
 

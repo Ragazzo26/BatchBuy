@@ -5,6 +5,7 @@ namespace BatchBuy.Helpers;
 public static class ImageHelper
 {
     public const string DemoPrefix = "demo/";
+    public const string BrandLogoUrl = "/images/general/batchbuy-logo.png";
 
     public static string GetProductImageUrl(ProductImage? image)
     {

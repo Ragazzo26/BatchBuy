@@ -1,13 +1,14 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
 using BatchBuy.BackgroundServices;
 using BatchBuy.Data;
-using BatchBuy.Enums;
 using BatchBuy.Helpers;
 using BatchBuy.Models;
 using BatchBuy.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,9 +24,12 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
     options.SupportedUICultures = new[] { trCulture };
 });
 
-// Database (SQL Server Express)
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("DefaultConnection yapılandırması bulunamadı.");
+// Database (SQL Server Express / Production encrypted SQL Server)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("DefaultConnection yapılandırması bulunamadı. Lütfen ortam değişkeni veya User Secrets üzerinden tanımlayınız.");
+}
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -54,7 +58,9 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.Events.OnValidatePrincipal = async context =>
     {
         var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
@@ -66,6 +72,21 @@ builder.Services.ConfigureApplicationCookie(options =>
             await signInManager.SignOutAsync();
         }
     };
+});
+
+// Rate limiting for sensitive endpoints (login, register, checkout)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("sensitive", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // MVC + Turkish decimal model binder
@@ -88,11 +109,11 @@ builder.Services.AddHostedService<CampaignSchedulerHostedService>();
 
 var app = builder.Build();
 
-// Ensure uploads directories exist
+// Ensure uploads directories exist (private docs outside wwwroot)
 Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath, "uploads", "products"));
 Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "App_Data", "uploads", "documents"));
 
-// Apply migrations and idempotent dev seed data
+// Apply migrations and idempotent seed data ONLY in Development
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
@@ -106,10 +127,31 @@ else
     app.UseHsts();
 }
 
+// Security response headers
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "SAMEORIGIN";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; " +
+        "img-src 'self' data:; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
+        "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
+        "script-src 'self' 'unsafe-inline'; " +
+        "frame-ancestors 'self'; " +
+        "base-uri 'self'; " +
+        "form-action 'self';";
+    await next();
+});
+
 app.UseRequestLocalization();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

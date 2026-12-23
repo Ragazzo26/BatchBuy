@@ -156,7 +156,7 @@ public class DisputeRefundService
         await _db.SaveChangesAsync(ct);
         await _audit.LogAsync(adminUserId, adminEmail, "Payment", payment.Id.ToString(), "ReleaseToSeller", reason.Trim(), $"Net: {CurrencyHelper.FormatTry(netRelease)}");
 
-        return new OperationResult(true, $"Satıcıya {CurrencyHelper.FormatTry(netRelease)} tutarında ödeme aktarımı (simülasyon) tamamlandı.");
+        return new OperationResult(true, $"Satıcıya {CurrencyHelper.FormatTry(netRelease)} tutarında ödeme aktarım kaydı tamamlandı.");
     }
 
     public async Task<OperationResult> ResolveDisputeAsync(

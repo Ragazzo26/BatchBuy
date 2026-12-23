@@ -7,6 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - BatchBuy | B2B Toplu Satın Alma</title>
+    <link rel="icon" type="image/png" href="@ImageHelper.BrandLogoUrl" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
@@ -100,9 +101,10 @@
             <!-- Main Shopee logo + full search bar + cart row -->
             <div class="sp-mainbar row align-items-center g-2 g-md-3">
                 <div class="col-auto">
-                    <a class="sp-brand d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
-                        <span class="sp-brand-icon" aria-hidden="true"><i class="bi bi-boxes"></i></span>
-                        <span>BatchBuy</span>
+                    <a class="sp-brand d-flex align-items-center" asp-controller="Home" asp-action="Index" aria-label="BatchBuy Ana Sayfa">
+                        <span class="sp-brand-logo-wrap">
+                            <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" class="sp-brand-logo" />
+                        </span>
                     </a>
                 </div>
                 <div class="col">
@@ -153,10 +155,10 @@
         <div class="container">
             <div class="row g-4">
                 <div class="col-md-5">
-                    <h6>BatchBuy Hakkında</h6>
+                    <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:36px;width:auto;" class="mb-2" />
                     <p class="small mb-2">İşletmeler için süreli B2B toplu satın alma pazaryeri. Tüm birim fiyatlar KDV ve tedarikçi teslimatı dahildir.</p>
                     <p class="small mb-0 text-muted">
-                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu uygulama akademik simülasyon amaçlıdır. Gerçek ödeme, banka transferi, e-Devlet veya GİB entegrasyonu içermez.
+                        Gerçek ödeme sağlayıcısı entegre edilene kadar çevrim içi tahsilat işlemleri devre dışıdır veya yalnızca test ortamında çalışır.
                     </p>
                 </div>
                 <div class="col-md-3">
@@ -169,7 +171,7 @@
                     </ul>
                 </div>
                 <div class="col-md-4">
-                    <h6>İletişim (Simülasyon)</h6>
+                    <h6>İletişim</h6>
                     <p class="small mb-1">destek@batchbuy.test</p>
                     <p class="small mb-2">İstanbul, Türkiye (Europe/Istanbul)</p>
                     <p class="small mb-0">&copy; 2026 BatchBuy</p>

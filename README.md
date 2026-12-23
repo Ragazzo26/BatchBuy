@@ -102,6 +102,26 @@ dotnet test BatchBuy.sln
 7. `buyer1@batchbuy.test` ile `Alıcı Paneli` üzerinden teslimatı onaylayın ve Cashback durumunun **Tamamlandı** olduğunu gösterin.
 8. `Yönetici Paneli` üzerinden `Aktarım Bekleyen` satıcı ödemesini aktarın ve `Audit Log` ile `Bildirimler` ekranlarını inceleyin.
 
+## Veritabanı Yedekleme ve Geri Yükleme (SQL Server)
+
+> Yedek dosyaları **kesinlikle `wwwroot` içinde saklanmamalıdır**. Aşağıdaki adımlar ayrı bir test veritabanında doğrulama içindir.
+
+1. **Yedek alma (mevcut yedeğin üzerine yazmadan, zaman damgalı):**
+   ```sql
+   BACKUP DATABASE [BatchBuy]
+   TO DISK = N'D:\Backups\BatchBuy\BatchBuy_20261224.bak'
+   WITH CHECKSUM, INIT = 0, NAME = N'BatchBuy Full Backup';
+   ```
+2. **Ayrı bir veritabanına geri yükleme (doğrulama):**
+   ```sql
+   RESTORE VERIFYONLY FROM DISK = N'D:\Backups\BatchBuy\BatchBuy_20261224.bak' WITH CHECKSUM;
+   ```
+3. **Üretim (Production) yapılandırması:**
+   - `DefaultConnection` yalnızca ortam değişkeni veya güvenli secret store üzerinden verilmelidir.
+   - Şifreli bağlantı için `Encrypt=True;TrustServerCertificate=False;` kullanılmalıdır.
+   - Çalışma zamanı veritabanı kullanıcısına gereksiz `sa` / `sysadmin` yetkisi verilmemelidir.
+   - `Payments:AllowTestPayments` üretimde `false` olmalıdır.
+
 ## Demo Video Bağlantısı
 
 - Demo Video: `[YouTube URL buraya eklenecek]`
