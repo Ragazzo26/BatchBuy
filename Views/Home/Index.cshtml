@@ -1,33 +1,42 @@
 ﻿@model BatchBuy.ViewModels.HomeIndexViewModel
 @{
     ViewData["Title"] = "Ana Sayfa";
+    string[] tileVariants = { "", "bb-cat-tile-peach", "bb-cat-tile-butter", "bb-cat-tile-sage", "", "bb-cat-tile-peach" };
 }
 
-<section class="bb-hero p-4 p-lg-5 mb-5">
-    <div class="row align-items-center g-4">
-        <div class="col-lg-8">
-            <span class="badge bg-white text-bb-orange border mb-2 px-3 py-2">B2B Toplu Satın Alma Pazaryeri</span>
-            <h1 class="display-5 fw-bold mb-3">Birlikte Alın, <span class="text-bb-orange">Toplu İndirimle</span> Kazanın.</h1>
-            <p class="lead text-muted mb-4">
-                Kafeler, restoranlar, fırınlar ve KOBİ'ler aynı üründe birleşir; toplam ödenmiş hacim büyüdükçe tüm katılımcılar aynı nihai indirim oranından yararlanır.
+<section class="bb-hero mb-5">
+    <div class="row align-items-center g-5">
+        <div class="col-lg-7">
+            <h1 class="bb-hero-title mb-3">Birlikte alın, toplu indirimle kazanın.</h1>
+            <p class="bb-hero-lead mb-4">
+                Kafeler, restoranlar, fırınlar ve KOBİ'ler aynı üründe birleşir. Toplam ödenmiş hacim arttıkça tüm katılımcılar aynı nihai indirim oranından yararlanır.
             </p>
-            <div class="d-flex flex-wrap gap-2">
-                <a asp-controller="Campaign" asp-action="Index" class="btn btn-bb btn-lg px-4">
-                    <i class="bi bi-grid me-2"></i>Kampanyaları Keşfet
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <a asp-controller="Campaign" asp-action="Index" class="btn btn-bb-hero">
+                    Kampanyaları İncele
                 </a>
-                <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-bb-outline btn-lg px-4">
-                    <i class="bi bi-play-circle me-2"></i>Nasıl Çalışır?
+                <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-bb-hero-secondary">
+                    Nasıl Çalışır?
                 </a>
             </div>
         </div>
-        <div class="col-lg-4">
-            <div class="bg-white border rounded-3 p-4">
-                <h6 class="fw-bold mb-3"><i class="bi bi-shield-check text-bb-orange me-2"></i>Eşit Nihai İndirim Güvencesi</h6>
-                <ul class="list-unstyled small mb-0 d-flex flex-column gap-2 text-muted">
-                    <li><i class="bi bi-check2 text-success me-2"></i>Herkes temel indirimle ödeme yapar.</li>
-                    <li><i class="bi bi-check2 text-success me-2"></i>Üst kademeye ulaşılırsa fark <strong>Cashback</strong> olarak tanımlanır.</li>
-                    <li><i class="bi bi-check2 text-success me-2"></i>Tüm fiyatlar KDV ve teslimat dahildir.</li>
-                    <li><i class="bi bi-info-circle text-bb-orange me-2"></i>Akademik simülasyon ortamıdır.</li>
+        <div class="col-lg-5">
+            <div class="bb-media-frame">
+                <div class="bb-kicker-coral mb-2">Eşit nihai indirim</div>
+                <h5 class="fw-semibold mb-3">Tek kampanya, tek kademe, adil fiyat.</h5>
+                <ul class="list-unstyled small mb-0 d-flex flex-column gap-3 text-muted">
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check2-circle text-success mt-1" aria-hidden="true"></i>
+                        <span>Her işletme kampanyaya temel indirimle katılır.</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check2-circle text-success mt-1" aria-hidden="true"></i>
+                        <span>Üst kademeye ulaşılırsa aradaki fark <strong>Cashback</strong> olarak tanımlanır.</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check2-circle text-success mt-1" aria-hidden="true"></i>
+                        <span>Tüm birim fiyatlar KDV ve tedarikçi teslimatı dahildir.</span>
+                    </li>
                 </ul>
             </div>
         </div>
@@ -35,17 +44,23 @@
 </section>
 
 <section class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3 class="bb-section-title mb-0">Kategoriler</h3>
-        <a asp-controller="Home" asp-action="Categories" class="text-bb-orange fw-semibold text-decoration-none small">Tüm Kategoriler <i class="bi bi-arrow-right"></i></a>
+    <div class="d-flex justify-content-between align-items-baseline mb-3">
+        <div>
+            <div class="bb-kicker-teal mb-1">Ürün grupları</div>
+            <h2 class="h3 bb-section-title mb-0">Kategoriler</h2>
+        </div>
+        <a asp-controller="Home" asp-action="Categories" class="bb-text-link small">Tüm kategoriler</a>
     </div>
     <div class="row g-3">
+        @{ int idx = 0; }
         @foreach (var cat in Model.Categories)
         {
+            var variant = tileVariants[idx % tileVariants.Length];
+            idx++;
             <div class="col-6 col-md-4 col-lg-2">
-                <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="bb-card d-block text-center p-3 text-decoration-none text-dark h-100">
-                    <div class="fs-2 text-bb-orange mb-2"><i class="bi @cat.IconClass"></i></div>
-                    <div class="fw-semibold small">@cat.Name</div>
+                <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="bb-cat-tile @variant d-block text-center h-100">
+                    <div class="fs-3 mb-2" aria-hidden="true"><i class="bi @cat.IconClass"></i></div>
+                    <div class="fw-medium small">@cat.Name</div>
                 </a>
             </div>
         }
@@ -53,9 +68,12 @@
 </section>
 
 <section class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3 class="bb-section-title mb-0">Öne Çıkan Kampanyalar</h3>
-        <a asp-controller="Campaign" asp-action="Index" class="text-bb-orange fw-semibold text-decoration-none small">Tümünü Gör <i class="bi bi-arrow-right"></i></a>
+    <div class="d-flex justify-content-between align-items-baseline mb-3">
+        <div>
+            <div class="bb-kicker-coral mb-1">Yönetici seçimi</div>
+            <h2 class="h3 bb-section-title mb-0">Öne Çıkan Kampanyalar</h2>
+        </div>
+        <a asp-controller="Campaign" asp-action="Index" class="bb-text-link small">Tümünü görüntüle</a>
     </div>
     @if (Model.FeaturedCampaigns.Any())
     {
@@ -68,16 +86,21 @@
     }
     else
     {
-        <div class="bb-card p-4 text-center text-muted">Şu anda öne çıkarılan aktif kampanya bulunmuyor.</div>
+        <div class="bb-card p-4 text-center text-muted">
+            Şu anda öne çıkarılan aktif kampanya bulunmuyor. Tüm aktif kampanyaları görmek için Kampanyalar sayfasını ziyaret edin.
+        </div>
     }
 </section>
 
 @if (Model.ClosingSoonCampaigns.Any())
 {
     <section class="mb-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="bb-section-title mb-0"><i class="bi bi-alarm text-bb-orange me-2"></i>Yakında Kapananlar (48 Saat İçinde)</h3>
-            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon" class="text-bb-orange fw-semibold text-decoration-none small">Tümünü Gör <i class="bi bi-arrow-right"></i></a>
+        <div class="d-flex justify-content-between align-items-baseline mb-3">
+            <div>
+                <div class="bb-kicker-coral mb-1">48 saat içinde bitenler</div>
+                <h2 class="h3 bb-section-title mb-0">Yakında Kapanan Kampanyalar</h2>
+            </div>
+            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon" class="bb-text-link small">Sıralamayı aç</a>
         </div>
         <div class="row g-3">
             @foreach (var item in Model.ClosingSoonCampaigns)
@@ -91,9 +114,12 @@
 @if (Model.PopularCampaigns.Any())
 {
     <section class="mb-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="bb-section-title mb-0"><i class="bi bi-fire text-bb-orange me-2"></i>Popüler Kampanyalar</h3>
-            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="popular" class="text-bb-orange fw-semibold text-decoration-none small">Tümünü Gör <i class="bi bi-arrow-right"></i></a>
+        <div class="d-flex justify-content-between align-items-baseline mb-3">
+            <div>
+                <div class="bb-kicker-sage mb-1">Ödenmiş katılıma göre</div>
+                <h2 class="h3 bb-section-title mb-0">Popüler Kampanyalar</h2>
+            </div>
+            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="popular" class="bb-text-link small">Tüm popülerler</a>
         </div>
         <div class="row g-3">
             @foreach (var item in Model.PopularCampaigns)
@@ -104,49 +130,53 @@
     </section>
 }
 
-<section class="mb-5">
-    <h3 class="bb-section-title text-center mb-4">BatchBuy Nasıl Çalışır?</h3>
-    <div class="row g-3">
-        <div class="col-md-3">
-            <div class="bb-card p-4 h-100">
-                <div class="bb-step-num mb-3">1</div>
-                <h6 class="fw-bold">Kampanyaya Katılın</h6>
+<section class="row g-5 align-items-start my-5">
+    <div class="col-lg-5">
+        <div class="bb-kicker-teal mb-1">Şeffaf akış</div>
+        <h2 class="h3 bb-section-title mb-2">BatchBuy nasıl işler?</h2>
+        <p class="text-muted mb-0">
+            Sadece ödenmiş siparişler toplam hacme ve indirim kademelerine etki eder. Ödenmemiş rezervasyonlar stok veya alıcı limiti tüketmez.
+        </p>
+    </div>
+    <div class="col-lg-7">
+        <div class="bb-workflow-item d-flex gap-3">
+            <span class="bb-workflow-index">01</span>
+            <div>
+                <h6 class="fw-semibold mb-1">Kampanyaya katılın</h6>
                 <p class="small text-muted mb-0">Doğrulanmış işletme hesabınızla 1. günde ücretsiz rezervasyon oluşturun veya doğrudan ödeme yapın.</p>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="bb-card p-4 h-100">
-                <div class="bb-step-num mb-3">2</div>
-                <h6 class="fw-bold">Hacim Birlikte Büyür</h6>
-                <p class="small text-muted mb-0">Sadece ödenmiş siparişler toplam hacme ve indirim kademelerine katkı sağlar.</p>
+        <div class="bb-workflow-item d-flex gap-3">
+            <span class="bb-workflow-index">02</span>
+            <div>
+                <h6 class="fw-semibold mb-1">Ödenmiş hacim büyür</h6>
+                <p class="small text-muted mb-0">Kampanya süresince tüm ödenmiş siparişler ortak hedef hacme eklenir.</p>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="bb-card p-4 h-100">
-                <div class="bb-step-num mb-3">3</div>
-                <h6 class="fw-bold">Eşit Nihai İndirim</h6>
-                <p class="small text-muted mb-0">Kampanya kapandığında ulaşılan en yüksek kademe tüm ödenmiş alıcılara eşit uygulanır.</p>
+        <div class="bb-workflow-item d-flex gap-3">
+            <span class="bb-workflow-index">03</span>
+            <div>
+                <h6 class="fw-semibold mb-1">Eşit nihai indirim belirlenir</h6>
+                <p class="small text-muted mb-0">Süre dolduğunda ulaşılan en yüksek kademe tüm ödenmiş alıcılara eşit uygulanır.</p>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="bb-card p-4 h-100">
-                <div class="bb-step-num mb-3">4</div>
-                <h6 class="fw-bold">Teslimat & Cashback</h6>
-                <p class="small text-muted mb-0">Sipariş tamamlandığında indirim farkı Cashback olarak kesinleşir; satıcı ödemesi yönetici tarafından aktarılır.</p>
+        <div class="bb-workflow-item d-flex gap-3 border-bottom">
+            <span class="bb-workflow-index">04</span>
+            <div>
+                <h6 class="fw-semibold mb-1">Teslimat ve Cashback</h6>
+                <p class="small text-muted mb-0">Sipariş tamamlandığında indirim farkı Cashback olarak kesinleşir ve satıcı ödemesi yönetici kontrolünde aktarılır.</p>
             </div>
         </div>
     </div>
 </section>
 
-<section class="bb-card p-4 p-lg-5 bg-bb-warm">
-    <div class="row align-items-center g-4">
-        <div class="col-lg-8">
-            <h3 class="fw-bold mb-2">Tedarikçi misiniz?</h3>
-            <p class="text-muted mb-0">Stoklarınızı tek kampanyada yüksek hacimle eritin, tahsilatı garanti altına alın ve yüzlerce doğrulanmış B2B işletmeye ulaşın.</p>
-        </div>
-        <div class="col-lg-4 text-lg-end">
-            <a asp-controller="Account" asp-action="Register" class="btn btn-bb px-4 me-2">Satıcı Başvurusu</a>
-            <a asp-controller="Home" asp-action="Corporate" class="btn btn-bb-outline px-4">Kurumsal İletişim</a>
-        </div>
+<section class="bb-closing-band text-center mt-5">
+    <h2 class="h2 bb-section-title mb-2">Tedarikçi olarak katılın</h2>
+    <p class="text-muted mx-auto mb-4" style="max-width:580px;">
+        Stoklarınızı tek kampanyada toplu hacimle değerlendirin ve doğrulanmış B2B işletmelere doğrudan ulaşın.
+    </p>
+    <div class="d-flex justify-content-center flex-wrap gap-3">
+        <a asp-controller="Account" asp-action="Register" class="btn btn-bb-hero">Satıcı Başvurusu Yap</a>
+        <a asp-controller="Home" asp-action="Corporate" class="btn btn-bb-hero-secondary">Kurumsal İletişim</a>
     </div>
 </section>

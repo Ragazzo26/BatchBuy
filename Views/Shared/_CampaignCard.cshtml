@@ -1,62 +1,62 @@
 @model BatchBuy.ViewModels.CampaignCardViewModel
 <div class="col-md-6 col-lg-3">
-    <div class="bb-card h-100 d-flex flex-column">
+    <article class="bb-card h-100 d-flex flex-column">
         @if (!string.IsNullOrEmpty(Model.ImageUrl))
         {
-            <img src="@Model.ImageUrl" alt="@Model.ProductName" class="bb-card-img" />
+            <img src="@Model.ImageUrl" alt="@Model.ProductName" class="bb-card-img" width="320" height="180" loading="lazy" />
         }
         else
         {
-            <div class="bb-card-img-placeholder">
+            <div class="bb-card-img-placeholder" aria-hidden="true">
                 <i class="bi bi-box-seam"></i>
             </div>
         }
         <div class="p-3 d-flex flex-column flex-grow-1">
             <div class="d-flex justify-content-between align-items-center gap-1 mb-2">
-                <span class="badge bg-light text-dark border">@Model.CategoryName</span>
+                <span class="bb-badge-category">@Model.CategoryName</span>
                 @if (Model.Status == CampaignStatus.Scheduled)
                 {
                     <span class="badge bg-info text-dark">Planlandı</span>
                 }
                 else
                 {
-                    <span class="bb-discount-badge">%@Model.BaseDiscount.ToString("N0") Baz İndirim</span>
+                    <span class="bb-discount-badge">%@Model.BaseDiscount.ToString("N0") Baz</span>
                 }
             </div>
-            <h6 class="fw-bold mb-1 text-truncate" title="@Model.Title">
+            <h6 class="fw-semibold mb-1 text-truncate" title="@Model.Title">
                 <a asp-controller="Campaign" asp-action="Details" asp-route-id="@Model.Id" class="text-decoration-none text-dark">@Model.Title</a>
             </h6>
-            <div class="small text-muted mb-2"><i class="bi bi-shop me-1"></i>@Model.SupplierName</div>
+            <div class="small text-muted mb-2">@Model.SupplierName</div>
 
             @if (!Model.IsProductActive || !Model.IsSellerActive)
             {
                 <div class="alert alert-warning py-1 px-2 small mb-2">Geçici olarak kullanılamıyor</div>
             }
 
-            <div class="mb-2">
+            <div class="mb-3">
                 <div class="small text-muted text-decoration-line-through">@CurrencyHelper.FormatTry(Model.ReferencePrice) / @Model.UnitSymbol</div>
                 <div class="bb-price-guaranteed">@CurrencyHelper.FormatTry(Model.BaseDiscountPrice) <span class="small fw-normal text-muted">/ @Model.UnitSymbol</span></div>
                 <div class="bb-price-target">
-                    <i class="bi bi-graph-down-arrow me-1"></i>@CurrencyHelper.FormatTry(Model.HighestTierPrice)
+                    @CurrencyHelper.FormatTry(Model.HighestTierPrice)
                     <span class="small fw-normal text-muted">(hedef hacme ulaşılırsa)</span>
                 </div>
                 <div class="text-muted" style="font-size:0.75rem;">KDV ve teslimat dahil</div>
             </div>
 
             <div class="mt-auto">
-                <div class="d-flex justify-content-between small mb-1">
-                    <span class="fw-semibold">Hacim: @Model.PaidVolume / @Model.HighestTierVolume @Model.UnitSymbol</span>
-                    <span class="fw-semibold">%@Model.ProgressPercent</span>
+                <div class="d-flex justify-content-between small mb-1 text-muted">
+                    <span>@Model.PaidVolume / @Model.HighestTierVolume @Model.UnitSymbol</span>
+                    <span class="fw-semibold text-dark">%@Model.ProgressPercent</span>
                 </div>
-                <div class="progress bb-progress mb-2" role="progressbar" aria-valuenow="@Model.ProgressPercent" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress bb-progress mb-2" role="progressbar" aria-label="Kampanya hacim ilerlemesi" aria-valuenow="@Model.ProgressPercent" aria-valuemin="0" aria-valuemax="100">
                     <div class="progress-bar @Model.ProgressCssClass" style="width: @Model.ProgressPercent%"></div>
                 </div>
-                <div class="d-flex justify-content-between small text-muted mb-2">
-                    <span><i class="bi bi-people me-1"></i>@Model.PaidBuyerCount ödenmiş alıcı</span>
+                <div class="d-flex justify-content-between small text-muted mb-3">
+                    <span>@Model.PaidBuyerCount ödenmiş alıcı</span>
                     <span>
                         @if (Model.Status == CampaignStatus.Scheduled)
                         {
-                            <i class="bi bi-calendar-event me-1"></i>@TurkeyTimeHelper.FormatIstanbulDate(Model.StartTimeUtc)
+                            @TurkeyTimeHelper.FormatIstanbulDate(Model.StartTimeUtc)
                         }
                         else if (Model.StockRemaining < Model.MinPurchaseQuantity)
                         {
@@ -64,11 +64,11 @@
                         }
                         else
                         {
-                            <i class="bi bi-box me-1"></i>@Model.StockRemaining @Model.UnitSymbol
+                            <span>Kalan: @Model.StockRemaining @Model.UnitSymbol</span>
                         }
                     </span>
                 </div>
-                <a asp-controller="Campaign" asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm @(Model.Status == CampaignStatus.Active && Model.IsProductActive && Model.IsSellerActive && Model.StockRemaining >= Model.MinPurchaseQuantity ? "btn-bb" : "btn-outline-secondary") w-100">
+                <a asp-controller="Campaign" asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm @(Model.Status == CampaignStatus.Active && Model.IsProductActive && Model.IsSellerActive && Model.StockRemaining >= Model.MinPurchaseQuantity ? "btn-bb" : "btn-bb-outline") w-100">
                     @if (Model.Status == CampaignStatus.Scheduled)
                     {
                         <span>Detayları Gör</span>
@@ -84,5 +84,5 @@
                 </a>
             </div>
         </div>
-    </div>
+    </article>
 </div>
