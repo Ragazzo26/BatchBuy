@@ -1,28 +1,57 @@
 @model List<CampaignOrder>
 @{
     ViewData["Title"] = "Satıcı Siparişleri";
+    var activeTab = Context.Request.Query["tab"].ToString();
+    if (string.IsNullOrEmpty(activeTab)) activeTab = "all";
+
+    var filtered = activeTab switch
+    {
+        "toPrepare" => Model.Where(o => o.Status == OrderStatus.Paid && o.Campaign.Status == CampaignStatus.Settled).ToList(),
+        "processing" => Model.Where(o => o.Status == OrderStatus.Processing).ToList(),
+        "packed" => Model.Where(o => o.Status == OrderStatus.Packed).ToList(),
+        "shipped" => Model.Where(o => o.Status == OrderStatus.Shipped).ToList(),
+        "completed" => Model.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Completed).ToList(),
+        "cancelled" => Model.Where(o => o.Status is OrderStatus.Cancelled or OrderStatus.Expired).ToList(),
+        "disputed" => Model.Where(o => o.Status == OrderStatus.Disputed).ToList(),
+        _ => Model
+    };
+    var todayIstanbul = TurkeyTimeHelper.NowIstanbul().ToString("yyyy-MM-dd");
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="bb-section-title mb-0">Sipariş Karşılama ve Kargo</h2>
-    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">← Satıcı Paneli</a>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h2 class="bb-section-title mb-0">Sipariş Karşılama ve Kargo</h2>
+        <p class="small text-muted mb-0">Sıralı akış: Ödeme Alındı → Hazırlanıyor → Paketlendi → Kargoya Verildi</p>
+    </div>
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Satıcı Paneli</a>
 </div>
 
 <div class="alert alert-info small">
-    Sipariş hazırlığı ve kargo girişi yalnızca <strong>Sonuçlandı</strong> durumundaki kampanyalar için yapılabilir.
+    Sipariş hazırlığı, paketleme ve kargo girişi yalnızca <strong>Sonuçlandı</strong> durumundaki kampanyalar için yapılabilir.
 </div>
 
-@if (!Model.Any())
+<ul class="nav nav-pills gap-1 flex-nowrap overflow-x-auto pb-2 mb-3 small">
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "all" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="all">Tümü (@Model.Count)</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "toPrepare" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="toPrepare">Hazırlanacak (@Model.Count(o => o.Status == OrderStatus.Paid && o.Campaign.Status == CampaignStatus.Settled))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "processing" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="processing">Hazırlanıyor (@Model.Count(o => o.Status == OrderStatus.Processing))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "packed" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="packed">Paketlendi (@Model.Count(o => o.Status == OrderStatus.Packed))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "shipped" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="shipped">Kargoya Verildi (@Model.Count(o => o.Status == OrderStatus.Shipped))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "completed" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="completed">Tamamlandı (@Model.Count(o => o.Status is OrderStatus.Delivered or OrderStatus.Completed))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "cancelled" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="cancelled">İptal (@Model.Count(o => o.Status is OrderStatus.Cancelled or OrderStatus.Expired))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "disputed" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Orders" asp-route-tab="disputed">İtirazlar (@Model.Count(o => o.Status == OrderStatus.Disputed))</a></li>
+</ul>
+
+@if (!filtered.Any())
 {
     <div class="bb-card p-5 text-center text-muted">
         <img src="~/images/illustrations/empty-orders.svg" alt="" width="160" height="124" class="mb-2" />
-        <div>Henüz ödenmiş sipariş bulunmuyor.</div>
+        <div>Bu sekmede sipariş bulunmuyor.</div>
     </div>
 }
 else
 {
     <div class="d-flex flex-column gap-3">
-        @foreach (var o in Model)
+        @foreach (var o in filtered)
         {
             <div class="bb-card p-3">
                 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
@@ -45,25 +74,40 @@ else
                             <form asp-action="MarkProcessing" method="post">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="orderId" value="@o.Id" />
-                                <button type="submit" class="btn btn-sm btn-primary">Hazırlanıyor Yap</button>
+                                <button type="submit" class="btn btn-sm btn-primary">Hazırlamaya Başla</button>
+                            </form>
+                        }
+                        @if (o.Campaign.Status == CampaignStatus.Settled && o.Status == OrderStatus.Processing)
+                        {
+                            <form asp-action="MarkPacked" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="orderId" value="@o.Id" />
+                                <button type="submit" class="btn btn-sm btn-info text-dark">Paketleme Tamamlandı</button>
                             </form>
                         }
                     </div>
                 </div>
 
-                @if (o.Campaign.Status == CampaignStatus.Settled && o.Status is OrderStatus.Paid or OrderStatus.Processing)
+                @if (o.Campaign.Status == CampaignStatus.Settled && o.Status == OrderStatus.Packed)
                 {
                     <form asp-action="ShipOrder" method="post" class="row g-2 align-items-end border-top pt-2 mt-2">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="orderId" value="@o.Id" />
                         <div class="col-md-3">
-                            <input type="text" name="carrierName" class="form-control form-control-sm" placeholder="Kargo Firması" required />
+                            <label class="form-label small mb-0">Kargo Firması</label>
+                            <input type="text" name="carrierName" class="form-control form-control-sm" placeholder="Örn: Yurtiçi Kargo" required />
                         </div>
                         <div class="col-md-3">
-                            <input type="text" name="trackingNumber" class="form-control form-control-sm" placeholder="Takip Numarası" required />
+                            <label class="form-label small mb-0">Takip Numarası</label>
+                            <input type="text" name="trackingNumber" class="form-control form-control-sm" placeholder="Takip No" required />
                         </div>
-                        <div class="col-md-4">
-                            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Not (opsiyonel)" />
+                        <div class="col-md-2">
+                            <label class="form-label small mb-0">Gönderim Tarihi</label>
+                            <input type="date" name="shippedDate" class="form-control form-control-sm" value="@todayIstanbul" required />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small mb-0">Not (ops.)</label>
+                            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Not" />
                         </div>
                         <div class="col-md-2">
                             <button type="submit" class="btn btn-sm btn-success w-100">Kargoya Ver</button>
@@ -73,7 +117,7 @@ else
 
                 @if (o.Shipment is not null)
                 {
-                    <div class="small text-success mt-2"><i class="bi bi-truck me-1" aria-hidden="true"></i>@o.Shipment.CarrierName • Takip No: <code>@o.Shipment.TrackingNumber</code></div>
+                    <div class="small text-success mt-2"><i class="bi bi-truck me-1" aria-hidden="true"></i>@o.Shipment.CarrierName • Takip No: <code>@o.Shipment.TrackingNumber</code> (@TurkeyTimeHelper.FormatIstanbulDate(o.Shipment.ShippedAtUtc))</div>
                 }
 
                 @if (o.Dispute is not null)

@@ -425,10 +425,12 @@ public class SellerController : Controller
     public async Task<IActionResult> MarkProcessing(int orderId)
     {
         var biz = await GetApprovedSellerBusinessAsync();
-        if (biz is null) return Challenge();
+        var user = await _userManager.GetUserAsync(User);
+        if (biz is null || user is null) return Challenge();
 
         var order = await _db.CampaignOrders
             .Include(o => o.Campaign)
+            .Include(o => o.BusinessProfile)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.Campaign.SellerBusinessProfileId == biz.Id);
 
         if (order is null) return NotFound();
@@ -440,25 +442,107 @@ public class SellerController : Controller
 
         if (order.Status != OrderStatus.Paid)
         {
-            TempData["ErrorMessage"] = "Yalnızca 'Ödendi' durumundaki siparişler hazırlanmaya alınabilir.";
+            TempData["ErrorMessage"] = "Yalnızca 'Ödeme Alındı' durumundaki siparişler hazırlanmaya alınabilir.";
             return RedirectToAction(nameof(Orders));
         }
 
+        var now = DateTime.UtcNow;
+        var prev = order.Status;
         order.Status = OrderStatus.Processing;
-        order.ProcessingAtUtc = DateTime.UtcNow;
-        order.UpdatedAtUtc = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        order.ProcessingAtUtc = now;
+        order.UpdatedAtUtc = now;
 
+        _db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            CampaignOrderId = order.Id,
+            PreviousStatus = prev,
+            NewStatus = OrderStatus.Processing,
+            ChangedByUserId = user.Id,
+            ActorRole = "Seller",
+            Note = "Satıcı sipariş hazırlığına başladı.",
+            CreatedAtUtc = now
+        });
+
+        _db.Notifications.Add(new Notification
+        {
+            UserId = order.BusinessProfile.UserId,
+            Type = NotificationType.OrderShipped,
+            Title = "Siparişiniz Hazırlanıyor",
+            Message = $"#{order.Id} numaralı siparişiniz satıcı tarafından hazırlanmaya başlandı.",
+            TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
+            CreatedAtUtc = now
+        });
+
+        await _db.SaveChangesAsync();
         TempData["SuccessMessage"] = $"#{order.Id} numaralı sipariş hazırlanıyor durumuna alındı.";
         return RedirectToAction(nameof(Orders));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ShipOrder(int orderId, string carrierName, string trackingNumber, string? notes)
+    public async Task<IActionResult> MarkPacked(int orderId)
     {
         var biz = await GetApprovedSellerBusinessAsync();
-        if (biz is null) return Challenge();
+        var user = await _userManager.GetUserAsync(User);
+        if (biz is null || user is null) return Challenge();
+
+        var order = await _db.CampaignOrders
+            .Include(o => o.Campaign)
+            .Include(o => o.BusinessProfile)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.Campaign.SellerBusinessProfileId == biz.Id);
+
+        if (order is null) return NotFound();
+        if (order.Campaign.Status != CampaignStatus.Settled)
+        {
+            TempData["ErrorMessage"] = "Paketleme yalnızca sonuçlanmış kampanyalarda yapılabilir.";
+            return RedirectToAction(nameof(Orders));
+        }
+
+        if (order.Status != OrderStatus.Processing)
+        {
+            TempData["ErrorMessage"] = "Paketleme için sipariş önce 'Hazırlanıyor' aşamasında olmalıdır.";
+            return RedirectToAction(nameof(Orders));
+        }
+
+        var now = DateTime.UtcNow;
+        var prev = order.Status;
+        order.Status = OrderStatus.Packed;
+        order.PackedAtUtc = now;
+        order.UpdatedAtUtc = now;
+
+        _db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            CampaignOrderId = order.Id,
+            PreviousStatus = prev,
+            NewStatus = OrderStatus.Packed,
+            ChangedByUserId = user.Id,
+            ActorRole = "Seller",
+            Note = "Sipariş paketlendi, kargoya verilmeye hazır.",
+            CreatedAtUtc = now
+        });
+
+        _db.Notifications.Add(new Notification
+        {
+            UserId = order.BusinessProfile.UserId,
+            Type = NotificationType.OrderShipped,
+            Title = "Siparişiniz Paketlendi",
+            Message = $"#{order.Id} numaralı siparişiniz paketlendi ve kargoya verilmek üzere hazır.",
+            TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
+            CreatedAtUtc = now
+        });
+
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"#{order.Id} numaralı sipariş paketlendi olarak işaretlendi.";
+        return RedirectToAction(nameof(Orders));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ShipOrder(int orderId, string carrierName, string trackingNumber, DateTime? shippedDate, string? notes)
+    {
+        var biz = await GetApprovedSellerBusinessAsync();
+        var user = await _userManager.GetUserAsync(User);
+        if (biz is null || user is null) return Challenge();
 
         if (string.IsNullOrWhiteSpace(carrierName) || string.IsNullOrWhiteSpace(trackingNumber))
         {
@@ -479,13 +563,18 @@ public class SellerController : Controller
             return RedirectToAction(nameof(Orders));
         }
 
-        if (order.Status is not (OrderStatus.Paid or OrderStatus.Processing))
+        // Strict sequential fulfillment: must be Packed before shipping
+        if (order.Status != OrderStatus.Packed)
         {
-            TempData["ErrorMessage"] = "Bu sipariş şu anda kargoya verilemez.";
+            TempData["ErrorMessage"] = "Kargo girişinden önce sipariş 'Paketlendi' durumuna alınmalıdır.";
             return RedirectToAction(nameof(Orders));
         }
 
         var now = DateTime.UtcNow;
+        var shippedUtc = shippedDate.HasValue
+            ? TurkeyTimeHelper.IstanbulToUtc(shippedDate.Value)
+            : now;
+
         if (order.Shipment is null)
         {
             _db.Shipments.Add(new Shipment
@@ -493,7 +582,7 @@ public class SellerController : Controller
                 CampaignOrderId = order.Id,
                 CarrierName = carrierName.Trim(),
                 TrackingNumber = trackingNumber.Trim(),
-                ShippedAtUtc = now,
+                ShippedAtUtc = shippedUtc,
                 Notes = notes?.Trim()
             });
         }
@@ -501,14 +590,26 @@ public class SellerController : Controller
         {
             order.Shipment.CarrierName = carrierName.Trim();
             order.Shipment.TrackingNumber = trackingNumber.Trim();
-            order.Shipment.ShippedAtUtc = now;
+            order.Shipment.ShippedAtUtc = shippedUtc;
             order.Shipment.Notes = notes?.Trim();
             order.Shipment.UpdatedAtUtc = now;
         }
 
+        var prev = order.Status;
         order.Status = OrderStatus.Shipped;
-        order.ShippedAtUtc = now;
+        order.ShippedAtUtc = shippedUtc;
         order.UpdatedAtUtc = now;
+
+        _db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            CampaignOrderId = order.Id,
+            PreviousStatus = prev,
+            NewStatus = OrderStatus.Shipped,
+            ChangedByUserId = user.Id,
+            ActorRole = "Seller",
+            Note = $"{carrierName.Trim()} • Takip No: {trackingNumber.Trim()}",
+            CreatedAtUtc = now
+        });
 
         _db.Notifications.Add(new Notification
         {
@@ -516,7 +617,7 @@ public class SellerController : Controller
             Type = NotificationType.OrderShipped,
             Title = "Siparişiniz Kargoya Verildi",
             Message = $"#{order.Id} numaralı siparişiniz {carrierName.Trim()} ile kargoya verildi. Takip No: {trackingNumber.Trim()}",
-            TargetUrl = "/Buyer",
+            TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
             CreatedAtUtc = now
         });
 

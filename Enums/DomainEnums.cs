@@ -38,6 +38,7 @@ public enum OrderStatus
     AwaitingPayment,
     Paid,
     Processing,
+    Packed,
     Shipped,
     Delivered,
     Completed,

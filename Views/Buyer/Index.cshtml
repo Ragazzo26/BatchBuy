@@ -4,6 +4,19 @@
     var biz = (BusinessProfile)ViewBag.Business;
     var reservations = Model.Where(o => o.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment).ToList();
     var paidOrders = Model.Where(o => o.Status is not (OrderStatus.Reserved or OrderStatus.AwaitingPayment)).ToList();
+    var activeTab = Context.Request.Query["tab"].ToString();
+    if (string.IsNullOrEmpty(activeTab)) activeTab = "all";
+
+    var filteredOrders = activeTab switch
+    {
+        "processing" => paidOrders.Where(o => o.Status is OrderStatus.Paid or OrderStatus.Processing).ToList(),
+        "packed" => paidOrders.Where(o => o.Status == OrderStatus.Packed).ToList(),
+        "shipped" => paidOrders.Where(o => o.Status == OrderStatus.Shipped).ToList(),
+        "completed" => paidOrders.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Completed).ToList(),
+        "cancelled" => paidOrders.Where(o => o.Status is OrderStatus.Cancelled or OrderStatus.Expired).ToList(),
+        "disputed" => paidOrders.Where(o => o.Status == OrderStatus.Disputed).ToList(),
+        _ => paidOrders
+    };
 }
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -18,7 +31,7 @@
     <div class="col-6 col-md-3">
         <div class="bb-card p-3">
             <div class="bb-stat-value">@reservations.Count</div>
-            <div class="bb-stat-label">Ödenmemiş Rezervasyon</div>
+            <div class="bb-stat-label">Ödeme Bekleyen</div>
         </div>
     </div>
     <div class="col-6 col-md-3">
@@ -82,17 +95,27 @@ else
 }
 
 <h4 class="fw-bold mb-2">Siparişler ve İşlem Geçmişi</h4>
-@if (!paidOrders.Any())
+<ul class="nav nav-pills gap-1 flex-nowrap overflow-x-auto pb-2 mb-3 small">
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "all" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="all">Tümü (@paidOrders.Count)</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "processing" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="processing">Hazırlanıyor (@paidOrders.Count(o => o.Status is OrderStatus.Paid or OrderStatus.Processing))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "packed" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="packed">Paketlendi (@paidOrders.Count(o => o.Status == OrderStatus.Packed))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "shipped" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="shipped">Kargoya Verildi (@paidOrders.Count(o => o.Status == OrderStatus.Shipped))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "completed" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="completed">Tamamlandı (@paidOrders.Count(o => o.Status is OrderStatus.Delivered or OrderStatus.Completed))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "cancelled" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="cancelled">İptal Edildi (@paidOrders.Count(o => o.Status is OrderStatus.Cancelled or OrderStatus.Expired))</a></li>
+    <li class="nav-item"><a class="nav-link text-nowrap @(activeTab == "disputed" ? "active bg-danger" : "bg-white border text-dark")" asp-action="Index" asp-route-tab="disputed">İtirazlar (@paidOrders.Count(o => o.Status == OrderStatus.Disputed))</a></li>
+</ul>
+
+@if (!filteredOrders.Any())
 {
     <div class="bb-card p-4 text-center text-muted">
         <img src="~/images/illustrations/empty-orders.svg" alt="" width="160" height="124" class="mb-2" />
-        <div>Henüz sipariş geçmişiniz bulunmuyor.</div>
+        <div>Bu sekmede gösterilecek sipariş bulunmuyor.</div>
     </div>
 }
 else
 {
     <div class="d-flex flex-column gap-3">
-        @foreach (var o in paidOrders)
+        @foreach (var o in filteredOrders)
         {
             <div class="bb-card p-3">
                 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
@@ -112,6 +135,7 @@ else
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
+                        <a asp-action="OrderDetails" asp-route-id="@o.Id" class="btn btn-sm btn-outline-secondary">Detay &amp; Takip</a>
                         @if (o.Status == OrderStatus.Shipped && o.Dispute is null)
                         {
                             <form asp-action="ConfirmDelivery" method="post" data-confirm="Siparişi teslim aldığınızı onaylıyor musunuz?">
@@ -153,48 +177,7 @@ else
                             <i class="bi bi-truck me-1" aria-hidden="true"></i><strong>@o.Shipment.CarrierName</strong> • Takip No: <code>@o.Shipment.TrackingNumber</code> (@TurkeyTimeHelper.FormatIstanbulDate(o.Shipment.ShippedAtUtc))
                         </div>
                     }
-                    @if (o.Dispute is not null)
-                    {
-                        <div class="col-12 mt-1">
-                            <div class="alert alert-danger py-2 px-3 small mb-0">
-                                <strong>İtiraz (@o.Dispute.Status.ToTurkishLabel()):</strong> @o.Dispute.Reason: @o.Dispute.Description
-                                @if (o.Dispute.SellerResponse is not null)
-                                {
-                                    <div class="mt-1"><strong>Satıcı Yanıtı:</strong> @o.Dispute.SellerResponse.Message</div>
-                                }
-                                @if (!string.IsNullOrEmpty(o.Dispute.ResolutionNote))
-                                {
-                                    <div class="mt-1"><strong>Yönetici Kararı:</strong> @o.Dispute.ResolutionNote</div>
-                                }
-                            </div>
-                        </div>
-                    }
                 </div>
-
-                @if (o.Dispute is null && (o.Status == OrderStatus.Shipped || (o.Status is OrderStatus.Paid or OrderStatus.Processing && o.Campaign.Status == CampaignStatus.Settled && o.Campaign.SettledAtUtc.HasValue && o.Campaign.SettledAtUtc.Value.AddDays(7) <= DateTime.UtcNow)))
-                {
-                    <details class="mt-2">
-                        <summary class="small text-danger fw-semibold">İtiraz Aç</summary>
-                        <form asp-action="OpenDispute" method="post" enctype="multipart/form-data" class="border rounded p-2 mt-2 bg-light">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="orderId" value="@o.Id" />
-                            <div class="row g-2">
-                                <div class="col-md-4">
-                                    <input type="text" name="reason" class="form-control form-control-sm" placeholder="İtiraz nedeni" required />
-                                </div>
-                                <div class="col-md-5">
-                                    <input type="text" name="description" class="form-control form-control-sm" placeholder="Detaylı açıklama" required />
-                                </div>
-                                <div class="col-md-3">
-                                    <input type="file" name="attachment" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" />
-                                </div>
-                                <div class="col-12">
-                                    <button type="submit" class="btn btn-sm btn-danger">İtirazı Gönder</button>
-                                </div>
-                            </div>
-                        </form>
-                    </details>
-                }
             </div>
         }
     </div>

@@ -197,6 +197,25 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleFeaturedAjax(int campaignId)
+    {
+        var campaign = await _db.Campaigns.FindAsync(campaignId);
+        if (campaign is null)
+            return NotFound(new { success = false, message = "Kampanya bulunamadı." });
+
+        campaign.IsFeatured = !campaign.IsFeatured;
+        await _db.SaveChangesAsync();
+
+        return Json(new
+        {
+            success = true,
+            isFeatured = campaign.IsFeatured,
+            label = campaign.IsFeatured ? "Öne Çıkan" : "Normal"
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CancelCampaign(int campaignId, string reason)
     {
         var admin = await _userManager.GetUserAsync(User);

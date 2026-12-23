@@ -35,8 +35,9 @@ public class CampaignController : Controller
         await _lifecycleService.ProcessAllAsync();
 
         var now = DateTime.UtcNow;
-        var categories = await _db.ProductCategories.Where(c => c.IsActive).OrderBy(c => c.DisplayOrder).ToListAsync();
+        var categories = await _db.ProductCategories.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.DisplayOrder).ToListAsync();
         var suppliers = await _db.Campaigns
+            .AsNoTracking()
             .Where(c => c.Status == CampaignStatus.Active || c.Status == CampaignStatus.Scheduled)
             .Select(c => new { c.SellerBusinessProfileId, c.SellerBusinessProfile.CompanyName })
             .Distinct()
@@ -44,6 +45,7 @@ public class CampaignController : Controller
             .ToListAsync();
 
         var query = _db.Campaigns
+            .AsNoTracking()
             .Include(c => c.Product).ThenInclude(p => p.Category)
             .Include(c => c.Product).ThenInclude(p => p.Images)
             .Include(c => c.SellerBusinessProfile).ThenInclude(s => s.User)

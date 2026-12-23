@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using BatchBuy.Enums;
 
 namespace BatchBuy.Models;
 
 public class Campaign
 {
+    [Key]
     public int Id { get; set; }
     public int SellerBusinessProfileId { get; set; }
     public BusinessProfile SellerBusinessProfile { get; set; } = null!;
@@ -14,7 +16,9 @@ public class Campaign
     public int MeasurementUnitId { get; set; }
     public MeasurementUnit MeasurementUnit { get; set; } = null!;
 
+    [Required, StringLength(200)]
     public string Title { get; set; } = string.Empty;
+    [Required, StringLength(3000)]
     public string Description { get; set; } = string.Empty;
 
     public decimal CampaignUnitPrice { get; set; }
@@ -95,6 +99,7 @@ public class CampaignOrder
     public DateTime? UpdatedAtUtc { get; set; }
     public DateTime? PaidAtUtc { get; set; }
     public DateTime? ProcessingAtUtc { get; set; }
+    public DateTime? PackedAtUtc { get; set; }
     public DateTime? ShippedAtUtc { get; set; }
     public DateTime? DeliveredAtUtc { get; set; }
     public DateTime? CompletedAtUtc { get; set; }
@@ -109,6 +114,25 @@ public class CampaignOrder
     public ICollection<RefundTransaction> RefundTransactions { get; set; } = new List<RefundTransaction>();
     public Shipment? Shipment { get; set; }
     public Dispute? Dispute { get; set; }
+    public ICollection<OrderStatusHistory> StatusHistory { get; set; } = new List<OrderStatusHistory>();
+}
+
+public class OrderStatusHistory
+{
+    [Key]
+    public int Id { get; set; }
+    public int CampaignOrderId { get; set; }
+    public CampaignOrder CampaignOrder { get; set; } = null!;
+
+    public OrderStatus? PreviousStatus { get; set; }
+    public OrderStatus NewStatus { get; set; }
+    [Required, StringLength(450)]
+    public string ChangedByUserId { get; set; } = string.Empty;
+    [Required, StringLength(40)]
+    public string ActorRole { get; set; } = string.Empty;
+    [StringLength(500)]
+    public string? Note { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public class CartItem

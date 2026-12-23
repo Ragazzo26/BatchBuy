@@ -23,6 +23,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<CampaignDiscountTier> CampaignDiscountTiers => Set<CampaignDiscountTier>();
     public DbSet<CampaignOrder> CampaignOrders => Set<CampaignOrder>();
+    public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<CashbackTransaction> CashbackTransactions => Set<CashbackTransaction>();
@@ -249,6 +250,22 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasOne(x => x.DeliveryAddress)
                 .WithMany()
                 .HasForeignKey(x => x.DeliveryAddressId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // OrderStatusHistory
+        builder.Entity<OrderStatusHistory>(e =>
+        {
+            e.Property(x => x.PreviousStatus).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.NewStatus).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.ChangedByUserId).HasMaxLength(450).IsRequired();
+            e.Property(x => x.ActorRole).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => new { x.CampaignOrderId, x.CreatedAtUtc });
+
+            e.HasOne(x => x.CampaignOrder)
+                .WithMany(o => o.StatusHistory)
+                .HasForeignKey(x => x.CampaignOrderId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

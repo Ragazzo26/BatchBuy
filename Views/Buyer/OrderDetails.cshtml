@@ -1,0 +1,185 @@
+@model CampaignOrder
+@{
+    ViewData["Title"] = $"Sipariş #{Model.Id}";
+    var imgUrl = ImageHelper.GetPrimaryProductImageUrl(Model.Campaign.Product);
+    var orderedHistory = Model.StatusHistory.OrderByDescending(h => h.CreatedAtUtc).ToList();
+    var steps = new[]
+    {
+        (OrderStatus.Paid, "Ödeme Alındı", Model.PaidAtUtc),
+        (OrderStatus.Processing, "Hazırlanıyor", Model.ProcessingAtUtc),
+        (OrderStatus.Packed, "Paketlendi", Model.PackedAtUtc),
+        (OrderStatus.Shipped, "Kargoya Verildi", Model.ShippedAtUtc),
+        (OrderStatus.Completed, "Tamamlandı", Model.CompletedAtUtc)
+    };
+    int currentStepIndex = Model.Status switch
+    {
+        OrderStatus.Paid => 0,
+        OrderStatus.Processing => 1,
+        OrderStatus.Packed => 2,
+        OrderStatus.Shipped => 3,
+        OrderStatus.Delivered or OrderStatus.Completed => 4,
+        _ => -1
+    };
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Buyer" asp-action="Index">Alıcı Paneli</a></li>
+        <li class="breadcrumb-item active">Sipariş #@Model.Id</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h4 bb-section-title mb-0">Sipariş #@Model.Id</h1>
+        <p class="small text-muted mb-0">Oluşturulma: @TurkeyTimeHelper.FormatIstanbulDateTime(Model.CreatedAtUtc)</p>
+    </div>
+    <span class="badge fs-6 @Model.Status.ToBadgeCssClass()">@Model.Status.ToTurkishLabel()</span>
+</div>
+
+@if (currentStepIndex >= 0)
+{
+    <div class="bb-card p-3 p-md-4 mb-3">
+        <h2 class="h6 fw-bold mb-3">Sipariş Aşamaları</h2>
+        <div class="row g-2 text-center">
+            @for (int i = 0; i < steps.Length; i++)
+            {
+                var (st, label, dt) = steps[i];
+                bool reached = i <= currentStepIndex;
+                <div class="col">
+                    <div class="p-2 rounded border @(reached ? "border-success bg-light" : "opacity-50")">
+                        <div class="small fw-bold @(reached ? "text-success" : "text-muted")">
+                            <i class="bi @(reached ? "bi-check-circle-fill" : "bi-circle") me-1" aria-hidden="true"></i>@label
+                        </div>
+                        <div class="text-muted" style="font-size:0.72rem;">
+                            @(dt.HasValue ? TurkeyTimeHelper.FormatIstanbulDateTime(dt.Value) : "Bekliyor")
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<div class="row g-3 align-items-start">
+    <div class="col-lg-7">
+        <div class="bb-card p-3 mb-3">
+            <div class="d-flex align-items-start gap-3">
+                <img src="@(imgUrl ?? ImageHelper.GetCategoryImageUrl(null))" alt="@Model.Campaign.Product.Name" width="84" height="84" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
+                <div class="flex-grow-1">
+                    <h2 class="h6 fw-bold mb-1">
+                        <a asp-controller="Campaign" asp-action="Details" asp-route-id="@Model.CampaignId" class="text-dark text-decoration-none">@Model.Campaign.Title</a>
+                    </h2>
+                    <div class="small text-muted mb-1">Tedarikçi: <strong>@Model.Campaign.SellerBusinessProfile.CompanyName</strong></div>
+                    <div class="small text-muted">Miktar: <strong>@Model.Quantity @Model.Campaign.MeasurementUnit.Symbol</strong></div>
+                    <div class="small text-muted">Teslimat Adresi: @Model.DeliveryAddressSnapshot</div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.Shipment is not null)
+        {
+            <div class="bb-card p-3 mb-3">
+                <h2 class="h6 fw-bold mb-2"><i class="bi bi-truck text-bb-orange me-2" aria-hidden="true"></i>Kargo Bilgileri</h2>
+                <div class="row g-2 small">
+                    <div class="col-sm-4"><span class="text-muted d-block">Kargo Firması</span><strong>@Model.Shipment.CarrierName</strong></div>
+                    <div class="col-sm-5">
+                        <span class="text-muted d-block">Takip Numarası</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <code id="trackingNo" class="fw-bold">@Model.Shipment.TrackingNumber</code>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="navigator.clipboard?.writeText('@Model.Shipment.TrackingNumber'); this.textContent='Kopyalandı';">Kopyala</button>
+                        </div>
+                    </div>
+                    <div class="col-sm-3"><span class="text-muted d-block">Gönderim Tarihi</span><strong>@TurkeyTimeHelper.FormatIstanbulDate(Model.Shipment.ShippedAtUtc)</strong></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Shipment.Notes))
+                    {
+                        <div class="col-12 text-muted">Not: @Model.Shipment.Notes</div>
+                    }
+                </div>
+                @if (Model.Status == OrderStatus.Shipped && Model.Dispute is null)
+                {
+                    <div class="alert alert-light border small mt-3 mb-0">
+                        Kargo tarihinden itibaren <strong>7 gün</strong> içinde teslimat onayı verilmez veya itiraz açılmazsa sipariş otomatik olarak tamamlanır.
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="bb-card p-3">
+            <h2 class="h6 fw-bold mb-3">Durum Geçmişi</h2>
+            @if (!orderedHistory.Any())
+            {
+                <div class="small text-muted">Henüz durum değişikliği kaydı bulunmuyor.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush small">
+                    @foreach (var h in orderedHistory)
+                    {
+                        <li class="list-group-item px-0">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="badge @h.NewStatus.ToBadgeCssClass()">@h.NewStatus.ToTurkishLabel()</span>
+                                <span class="text-muted">@TurkeyTimeHelper.FormatIstanbulDateTime(h.CreatedAtUtc)</span>
+                            </div>
+                            <div class="mt-1 text-muted">
+                                <strong>@h.ActorRole</strong>
+                                @if (!string.IsNullOrWhiteSpace(h.Note))
+                                {
+                                    <span> • @h.Note</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="bb-card p-3 mb-3">
+            <h2 class="h6 fw-bold mb-3">Ödeme Özeti</h2>
+            <table class="table table-sm small mb-0">
+                <tr>
+                    <td class="text-muted">Ödenen Tutar</td>
+                    <td class="text-end fw-bold">@CurrencyHelper.FormatTry(Model.InitialAmountPaid)</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Temel İndirim</td>
+                    <td class="text-end">%@Model.BaseDiscountSnapshot.ToString("N2")</td>
+                </tr>
+                @if (Model.FinalDiscountPercentage.HasValue)
+                {
+                    <tr>
+                        <td class="text-muted">Nihai Toplu İndirim</td>
+                        <td class="text-end fw-semibold text-success">%@Model.FinalDiscountPercentage.Value.ToString("N2")</td>
+                    </tr>
+                }
+                @if (Model.CashbackTransaction is not null && Model.CashbackTransaction.Amount > 0)
+                {
+                    <tr>
+                        <td class="text-muted">Cashback (@Model.CashbackTransaction.Status.ToTurkishLabel())</td>
+                        <td class="text-end fw-bold text-success">@CurrencyHelper.FormatTry(Model.CashbackTransaction.Amount)</td>
+                    </tr>
+                }
+                @if (Model.RefundTransactions.Any())
+                {
+                    <tr>
+                        <td class="text-muted">Toplam İade</td>
+                        <td class="text-end fw-bold text-danger">@CurrencyHelper.FormatTry(Model.RefundTransactions.Sum(r => r.Amount))</td>
+                    </tr>
+                }
+            </table>
+        </div>
+
+        @if (Model.Status == OrderStatus.Shipped && Model.Dispute is null)
+        {
+            <div class="bb-card p-3">
+                <form asp-action="ConfirmDelivery" method="post" data-confirm="Siparişi teslim aldığınızı onaylıyor musunuz?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderId" value="@Model.Id" />
+                    <button type="submit" class="btn btn-success w-100">Teslim Aldım, Siparişi Tamamla</button>
+                </form>
+            </div>
+        }
+    </div>
+</div>

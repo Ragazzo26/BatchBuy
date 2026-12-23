@@ -32,11 +32,13 @@ public class HomeController : Controller
 
         var now = DateTime.UtcNow;
         var categories = await _db.ProductCategories
+            .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.DisplayOrder)
             .ToListAsync();
 
         var activeCampaigns = await _db.Campaigns
+            .AsNoTracking()
             .Include(c => c.Product).ThenInclude(p => p.Category)
             .Include(c => c.Product).ThenInclude(p => p.Images)
             .Include(c => c.SellerBusinessProfile).ThenInclude(s => s.User)
@@ -62,6 +64,7 @@ public class HomeController : Controller
     public async Task<IActionResult> Categories()
     {
         var categories = await _db.ProductCategories
+            .AsNoTracking()
             .Where(c => c.IsActive)
             .Include(c => c.Products)
             .OrderBy(c => c.DisplayOrder)

@@ -494,6 +494,9 @@ namespace BatchBuy.Migrations
                         .HasMaxLength(600)
                         .HasColumnType("nvarchar(600)");
 
+                    b.Property<DateTime?>("PackedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("PaidAtUtc")
                         .HasColumnType("datetime2");
 
@@ -877,6 +880,50 @@ namespace BatchBuy.Migrations
                     b.HasIndex("UserId", "IsRead", "CreatedAtUtc");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("BatchBuy.Models.OrderStatusHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("CampaignOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CampaignOrderId", "CreatedAtUtc");
+
+                    b.ToTable("OrderStatusHistories");
                 });
 
             modelBuilder.Entity("BatchBuy.Models.Payment", b =>
@@ -1561,6 +1608,17 @@ namespace BatchBuy.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BatchBuy.Models.OrderStatusHistory", b =>
+                {
+                    b.HasOne("BatchBuy.Models.CampaignOrder", "CampaignOrder")
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("CampaignOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CampaignOrder");
+                });
+
             modelBuilder.Entity("BatchBuy.Models.Payment", b =>
                 {
                     b.HasOne("BatchBuy.Models.CampaignOrder", "CampaignOrder")
@@ -1749,6 +1807,8 @@ namespace BatchBuy.Migrations
                     b.Navigation("RefundTransactions");
 
                     b.Navigation("Shipment");
+
+                    b.Navigation("StatusHistory");
                 });
 
             modelBuilder.Entity("BatchBuy.Models.Dispute", b =>

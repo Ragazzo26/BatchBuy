@@ -15,13 +15,13 @@ Dokumen ini mencatat keputusan produk, arsitektur, UI/UX, dan database pada proy
 | `DEC-004` | 2026-12-24 | Aset gambar kampanye | Gambar kampanye selalu dari `ProductImage` produk terkait (demo di `wwwroot/images/products/`, upload di `wwwroot/uploads/products/`). | Disetujui | Implemented |
 | `DEC-005` | 2026-12-24 | Bahasa profesional & kejujuran pembayaran | Hapus istilah akademik; `Test Ödemesi` hanya di `Development`; kunci pembayaran palsu di `Production`. | Disetujui | Implemented |
 | `DEC-006` | 2026-12-24 | Alasan keputusan Admin (`Reason`) | `Onayla` & `Aktifleştir` opsional (`AdminActionLog.Reason` nullable); `Reddet`, `Ek Bilgi Gerekli`, `Askıya Al` wajib. | Disetujui | Implemented |
-| `DEC-007` | 2026-12-24 | Status `OrderStatus.Packed` (`Paketlendi`) & urutan fulfillment | Tambah `Packed` + `PackedAtUtc` dan kunci urutan `Paid → Processing → Packed → Shipped → Delivered → Completed`. | Disetujui ("next next") | Approved (Queued Phase 4–6) |
-| `DEC-008` | 2026-12-24 | Tabel `OrderStatusHistory` | Buat tabel riwayat status ringan untuk timeline pesanan pelanggan & audit Admin. | Disetujui ("next next") | Approved (Queued Phase 4–5) |
-| `DEC-009` | 2026-12-24 | Detail pesanan pelanggan, tab filter status, `Gönderim Tarihi`, salin resi | Tambahkan `/Buyer/OrderDetails/{id}`, tab status di Alıcı & Satıcı Paneli, input tanggal kirim, tombol copy resi. | Disetujui ("next next") | Approved (Queued Phase 5–6) |
-| `DEC-010` | 2026-12-24 | Cakupan EF Core kuliah | Tambah Data Annotations di `Models/`, `.AsNoTracking()` di query baca, & endpoint AJAX POST status toggle di Admin (tanpa `HasData` yang berisiko konflik ID). | Disetujui ("next next") | Approved (Queued Phase 4) |
-| `DEC-011` | 2026-12-24 | Aturan auto-complete 7 hari | Pertahankan auto-complete 7 hari (dengan proteksi itiraz) + info jelas di UI pembeli. | Disetujui ("next next") | Approved (Queued Phase 5) |
+| `DEC-007` | 2026-12-24 | Status `OrderStatus.Packed` (`Paketlendi`) & urutan fulfillment | Tambah `Packed` + `PackedAtUtc` dan kunci urutan `Paid → Processing → Packed → Shipped → Delivered → Completed`. | Disetujui ("selesaikan, saya setuju") | Implemented |
+| `DEC-008` | 2026-12-24 | Tabel `OrderStatusHistory` | Buat tabel riwayat status ringan untuk timeline pesanan pelanggan & audit Admin. | Disetujui ("selesaikan, saya setuju") | Implemented |
+| `DEC-009` | 2026-12-24 | Detail pesanan pelanggan, tab filter status, `Gönderim Tarihi`, salin resi | Tambahkan `/Buyer/OrderDetails/{id}`, tab status di Alıcı & Satıcı Paneli, input tanggal kirim, tombol copy resi. | Disetujui ("selesaikan, saya setuju") | Implemented |
+| `DEC-010` | 2026-12-24 | Cakupan EF Core kuliah | Tambah Data Annotations di `Models/`, `.AsNoTracking()` di query baca, & endpoint AJAX POST status toggle di Admin (tanpa `HasData` yang berisiko konflik ID). | Disetujui ("selesaikan, saya setuju") | Implemented |
+| `DEC-011` | 2026-12-24 | Aturan auto-complete 7 hari | Pertahankan auto-complete 7 hari (dengan proteksi itiraz) + info jelas di UI pembeli. | Disetujui ("selesaikan, saya setuju") | Implemented |
 | `DEC-012` | 2026-12-24 | Logo navbar transparan | Pertahankan aset sementara sampai Product Owner mengirim file PNG/SVG transparan. | Disetujui ("next next") | Waiting on Final Logo Asset |
-| `DEC-013` | 2026-12-24 | SQL Server integration test (`BatchBuy_Tests`) & uji Backup/Restore | Buat integration/concurrency test di `BatchBuy_Tests` dan verifikasi nyata backup/restore SQL Server. | Disetujui ("next next") | Approved (Queued Phase 7–8) |
+| `DEC-013` | 2026-12-24 | SQL Server integration test (`BatchBuy_Tests`) & uji Backup/Restore | Buat integration/concurrency test di `BatchBuy_Tests` dan verifikasi nyata backup/restore SQL Server. | Disetujui ("selesaikan, saya setuju") | Implemented |
 
 ---
 

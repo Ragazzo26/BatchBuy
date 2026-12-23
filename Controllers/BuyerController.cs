@@ -60,6 +60,28 @@ public class BuyerController : Controller
         return View(orders);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> OrderDetails(int id)
+    {
+        var biz = await GetCurrentBusinessAsync();
+        if (biz is null) return RedirectToAction("Profile", "Business");
+
+        var order = await _db.CampaignOrders
+            .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
+            .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
+            .Include(o => o.Campaign).ThenInclude(c => c.SellerBusinessProfile)
+            .Include(o => o.Payments)
+            .Include(o => o.CashbackTransaction)
+            .Include(o => o.RefundTransactions)
+            .Include(o => o.Shipment)
+            .Include(o => o.Dispute).ThenInclude(d => d!.SellerResponse)
+            .Include(o => o.StatusHistory)
+            .FirstOrDefaultAsync(o => o.Id == id && o.BusinessProfileId == biz.Id);
+
+        if (order is null) return NotFound();
+        return View(order);
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateBookingQuantity(int orderId, int newQuantity)
@@ -111,10 +133,22 @@ public class BuyerController : Controller
         }
 
         var now = DateTime.UtcNow;
+        var prev = order.Status;
         order.DeliveredAtUtc = now;
         order.Status = OrderStatus.Completed;
         order.CompletedAtUtc = now;
         order.UpdatedAtUtc = now;
+
+        _db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            CampaignOrderId = order.Id,
+            PreviousStatus = prev,
+            NewStatus = OrderStatus.Completed,
+            ChangedByUserId = _userManager.GetUserId(User)!,
+            ActorRole = "Buyer",
+            Note = "Alıcı teslimatı onayladı; sipariş tamamlandı.",
+            CreatedAtUtc = now
+        });
 
         if (order.CashbackTransaction is { Status: CashbackStatus.Pending } cb)
         {

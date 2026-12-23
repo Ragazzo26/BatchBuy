@@ -1,9 +1,14 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace BatchBuy.Models;
 
 public class ProductCategory
 {
+    [Key]
     public int Id { get; set; }
+    [Required, StringLength(120)]
     public string Name { get; set; } = string.Empty;
+    [Required, StringLength(140)]
     public string Slug { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string IconClass { get; set; } = "bi-box-seam";
@@ -26,6 +31,7 @@ public class MeasurementUnit
 
 public class Product
 {
+    [Key]
     public int Id { get; set; }
     public int SellerBusinessProfileId { get; set; }
     public BusinessProfile SellerBusinessProfile { get; set; } = null!;
@@ -36,9 +42,13 @@ public class Product
     public int MeasurementUnitId { get; set; }
     public MeasurementUnit MeasurementUnit { get; set; } = null!;
 
+    [Required, StringLength(200)]
     public string Name { get; set; } = string.Empty;
+    [StringLength(100)]
     public string? Brand { get; set; }
+    [StringLength(80)]
     public string? Sku { get; set; }
+    [Required, StringLength(2000)]
     public string Description { get; set; } = string.Empty;
     public decimal ReferenceUnitPrice { get; set; }
     public bool IsActive { get; set; } = true;

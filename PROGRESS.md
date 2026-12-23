@@ -69,3 +69,11 @@ Root Folder: `C:\Users\Muhammad Gavin R\MVC\BatchBuy`
   - Removed `_SimulationNotice` (`Test Ortamı`) banners from ordinary browsing/profile/dashboard pages (kept discreetly on `Checkout/Pay`), and eliminated 100% of em dashes (`—`) across all Razor Views (Antislop `R-02`).
   - Added inline booking quantity update form + plain-Turkish "waiting for campaign close" message in `Alıcı Paneli`, 0-product onboarding guide in `Satıcı → Yeni Kampanya`, inline campaign description editor (`UpdateCampaignDescription`), and side-by-side business verification badge inside `Admin → Satıcı Başvuruları`.
   - Release build verified: **0 Warnings, 0 Errors**.
+- **Controlled Workflow Phase 4–8 (EF Core Complete, Order Timeline, Fulfillment, Integration Tests & Backup Verify)** — `[Tested]`
+  - Added `OrderStatus.Packed` (`Paketlendi`), `CampaignOrder.PackedAtUtc`, and `OrderStatusHistory` entity via non-destructive migration `20261223234920_AddPackedStatusAndOrderHistory` (applied cleanly to `.\SQLEXPRESS` `BatchBuy` and `BatchBuy_Tests`).
+  - Added Data Annotations (`[Key]`, `[Required]`, `[StringLength]`) on key `Models/` entities, `.AsNoTracking()` on public read queries, and AJAX POST JSON endpoint `AdminController.ToggleFeaturedAjax` (anti-forgery protected).
+  - Enforced strict sequential Seller fulfillment (`Paid → Processing → Packed → Shipped`) with `MarkPacked`, manual `Gönderim Tarihi` (`shippedDate`), `OrderStatusHistory` logging, and status tabs in `Views/Seller/Orders.cshtml`.
+  - Added `BuyerController.OrderDetails` (`/Buyer/OrderDetails/{id}`) with visual step timeline, chronological status history, copy tracking number button, 7-day auto-complete notice, and status filter tabs in `Views/Buyer/Index.cshtml`.
+  - Added `BatchBuy.Tests/SqlServerIntegrationTests.cs` running on dedicated SQL Server Express database `BatchBuy_Tests`.
+  - Release build & tests verified: **0 Warnings, 0 Errors, 20/20 Passed** (19 unit + 1 SQL Server integration test).
+  - Real SQL Server `BACKUP DATABASE` + `RESTORE VERIFYONLY WITH CHECKSUM` executed to SQL Express Backup directory (outside `wwwroot`).

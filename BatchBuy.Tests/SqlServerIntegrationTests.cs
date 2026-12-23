@@ -1,0 +1,193 @@
+using BatchBuy.Data;
+using BatchBuy.Enums;
+using BatchBuy.Helpers;
+using BatchBuy.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace BatchBuy.Tests;
+
+public class SqlServerIntegrationTests
+{
+    private const string TestConnectionString =
+        "Server=.\\SQLEXPRESS;Database=BatchBuy_Tests;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+
+    private static ApplicationDbContext CreateDbContext()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(TestConnectionString)
+            .Options;
+        return new ApplicationDbContext(options);
+    }
+
+    [Fact]
+    public async Task Migrations_FilteredUniqueIndex_AndOrderStatusHistory_WorkOnSqlServer()
+    {
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var user = new ApplicationUser
+        {
+            Id = $"test-user-{suffix}",
+            UserName = $"test_{suffix}@batchbuy.test",
+            NormalizedUserName = $"TEST_{suffix}@BATCHBUY.TEST",
+            Email = $"test_{suffix}@batchbuy.test",
+            NormalizedEmail = $"TEST_{suffix}@BATCHBUY.TEST",
+            FullName = "Integration Test User",
+            IsActive = true
+        };
+        db.Users.Add(user);
+
+        var biz = new BusinessProfile
+        {
+            UserId = user.Id,
+            CompanyName = $"Test Biz {suffix}",
+            BusinessType = "Kafe",
+            ContactPersonName = "Test Owner",
+            BusinessEmail = user.Email,
+            BusinessPhone = "02120000000",
+            MainAddress = "Test Mah. No:1",
+            TaxNumber = "1234567890",
+            VerificationStatus = VerificationStatus.Approved
+        };
+        db.BusinessProfiles.Add(biz);
+        await db.SaveChangesAsync();
+
+        var addr = new BusinessAddress
+        {
+            BusinessProfileId = biz.Id,
+            Title = "Test Depo",
+            City = "İstanbul",
+            District = "Kadıköy",
+            StreetLine = "Moda Cad. 1",
+            PostalCode = "34710",
+            NormalizedKey = CurrencyHelper.NormalizeAddressKey("İstanbul", "Kadıköy", "Moda Cad. 1", "34710"),
+            IsDefault = true,
+            IsActive = true
+        };
+        db.BusinessAddresses.Add(addr);
+
+        var category = await db.ProductCategories.FirstOrDefaultAsync();
+        if (category is null)
+        {
+            category = new ProductCategory { Name = "Test Kat", Slug = $"test-kat-{suffix}", IconClass = "bi-box-seam", IsActive = true };
+            db.ProductCategories.Add(category);
+        }
+
+        var unit = await db.MeasurementUnits.FirstOrDefaultAsync();
+        if (unit is null)
+        {
+            unit = new MeasurementUnit { Name = "Adet", Symbol = $"ad{suffix[..4]}", IsActive = true };
+            db.MeasurementUnits.Add(unit);
+        }
+        await db.SaveChangesAsync();
+
+        var product = new Product
+        {
+            SellerBusinessProfileId = biz.Id,
+            CategoryId = category.Id,
+            MeasurementUnitId = unit.Id,
+            Name = $"Test Product {suffix}",
+            Description = "Integration test product",
+            ReferenceUnitPrice = 100m,
+            IsActive = true
+        };
+        db.Products.Add(product);
+        await db.SaveChangesAsync();
+
+        var campaign = new Campaign
+        {
+            SellerBusinessProfileId = biz.Id,
+            ProductId = product.Id,
+            MeasurementUnitId = unit.Id,
+            Title = $"Test Campaign {suffix}",
+            Description = "Integration test campaign",
+            CampaignUnitPrice = 100m,
+            AvailableStock = 100,
+            MinPurchaseQuantity = 10,
+            BaseDiscount = 5m,
+            StartTimeUtc = DateTime.UtcNow.AddHours(-1),
+            DurationDays = 4,
+            FinalWindowMinutes = 60,
+            Status = CampaignStatus.Active
+        };
+        db.Campaigns.Add(campaign);
+        await db.SaveChangesAsync();
+
+        // 1. Create first active order
+        var order1 = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = biz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Test Depo",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 10,
+            UnitPriceSnapshot = 100m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 950m,
+            InitialAmountPaid = 950m,
+            Status = OrderStatus.Packed,
+            PackedAtUtc = DateTime.UtcNow
+        };
+        db.CampaignOrders.Add(order1);
+        await db.SaveChangesAsync();
+
+        // 2. Verify OrderStatusHistory persists with Packed enum stored as string
+        db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            CampaignOrderId = order1.Id,
+            PreviousStatus = OrderStatus.Processing,
+            NewStatus = OrderStatus.Packed,
+            ChangedByUserId = user.Id,
+            ActorRole = "Seller",
+            Note = "Integration test packed"
+        });
+        await db.SaveChangesAsync();
+
+        var loadedHistory = await db.OrderStatusHistories.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.CampaignOrderId == order1.Id);
+        Assert.NotNull(loadedHistory);
+        Assert.Equal(OrderStatus.Packed, loadedHistory!.NewStatus);
+
+        // 3. Filtered unique index MUST block a second active order for same business & campaign
+        var dupOrder = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = biz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Test Depo",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 10,
+            UnitPriceSnapshot = 100m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 950m,
+            Status = OrderStatus.Reserved
+        };
+        db.CampaignOrders.Add(dupOrder);
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        db.Entry(dupOrder).State = EntityState.Detached;
+
+        // 4. After cancelling order1, rejoining MUST succeed
+        order1.Status = OrderStatus.Cancelled;
+        order1.CancelledAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        var order2 = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = biz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Test Depo",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 10,
+            UnitPriceSnapshot = 100m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 950m,
+            Status = OrderStatus.Reserved
+        };
+        db.CampaignOrders.Add(order2);
+        await db.SaveChangesAsync();
+        Assert.True(order2.Id > 0);
+    }
+}

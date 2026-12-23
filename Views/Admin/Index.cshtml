@@ -189,10 +189,10 @@
                         <td><span class="badge @c.Status.ToBadgeCssClass()">@c.Status.ToTurkishLabel()</span></td>
                         <td>@c.TotalPaidQuantity / @c.AvailableStock</td>
                         <td>
-                            <form asp-action="ToggleFeatured" method="post">
+                            <form asp-action="ToggleFeatured" method="post" class="js-featured-form" data-campaign-id="@c.Id">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="campaignId" value="@c.Id" />
-                                <button type="submit" class="btn btn-sm @(c.IsFeatured ? "btn-warning" : "btn-outline-secondary") py-0" title="Öne çıkar / kaldır">
+                                <button type="submit" class="btn btn-sm @(c.IsFeatured ? "btn-warning" : "btn-outline-secondary") py-0 js-featured-btn" title="Öne çıkar / kaldır">
                                     @(c.IsFeatured ? "Öne Çıkan" : "Normal")
                                 </button>
                             </form>
@@ -471,6 +471,32 @@
                 }
                 sel.addEventListener('change', sync);
                 sync();
+            });
+
+            // AJAX POST toggle for IsFeatured (anti-forgery protected, no page reload)
+            document.querySelectorAll('.js-featured-form').forEach(function (form) {
+                form.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    var btn = form.querySelector('.js-featured-btn');
+                    if (btn) btn.disabled = true;
+                    try {
+                        var resp = await fetch('@Url.Action("ToggleFeaturedAjax", "Admin")', {
+                            method: 'POST',
+                            body: new FormData(form)
+                        });
+                        if (!resp.ok) throw new Error('Request failed');
+                        var data = await resp.json();
+                        if (data.success && btn) {
+                            btn.textContent = data.label;
+                            btn.classList.toggle('btn-warning', data.isFeatured);
+                            btn.classList.toggle('btn-outline-secondary', !data.isFeatured);
+                        }
+                    } catch (_) {
+                        form.submit();
+                    } finally {
+                        if (btn) btn.disabled = false;
+                    }
+                });
             });
         })();
     </script>
