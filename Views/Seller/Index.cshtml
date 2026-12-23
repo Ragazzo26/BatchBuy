@@ -1,0 +1,115 @@
+@model List<Campaign>
+@{
+    ViewData["Title"] = "Satıcı Paneli";
+    var biz = (BusinessProfile)ViewBag.Business;
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h2 class="bb-section-title mb-0">Satıcı Paneli</h2>
+        <p class="small text-muted mb-0">@biz.CompanyName — Ürünler, kampanyalar ve sipariş karşılama.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Products" class="btn btn-sm btn-bb-outline"><i class="bi bi-box-seam me-1"></i>Ürünlerim (@ViewBag.ProductsCount)</a>
+        <a asp-action="Orders" class="btn btn-sm btn-bb-outline"><i class="bi bi-truck me-1"></i>Siparişler</a>
+        <a asp-action="CreateCampaign" class="btn btn-sm btn-bb"><i class="bi bi-plus-lg me-1"></i>Yeni Kampanya</a>
+    </div>
+</div>
+
+<partial name="_SimulationNotice" />
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="bb-card p-3">
+            <div class="bb-stat-value">@Model.Count</div>
+            <div class="bb-stat-label">Toplam Kampanya</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="bb-card p-3">
+            <div class="bb-stat-value text-warning">@CurrencyHelper.FormatTry((decimal)ViewBag.HeldTotal)</div>
+            <div class="bb-stat-label">Yönetici Kontrolünde</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="bb-card p-3">
+            <div class="bb-stat-value text-info">@CurrencyHelper.FormatTry((decimal)ViewBag.PendingReleaseTotal)</div>
+            <div class="bb-stat-label">Aktarım Bekleyen</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="bb-card p-3">
+            <div class="bb-stat-value text-success">@CurrencyHelper.FormatTry((decimal)ViewBag.ReleasedTotal)</div>
+            <div class="bb-stat-label">Aktarılan Tutar</div>
+        </div>
+    </div>
+</div>
+
+<div class="bb-card p-3">
+    <h5 class="fw-bold mb-3">Kampanyalarım</h5>
+    @if (!Model.Any())
+    {
+        <div class="text-center text-muted py-4">Henüz kampanya oluşturmadınız.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Kampanya / Ürün</th>
+                        <th>Durum</th>
+                        <th>Hacim / Stok</th>
+                        <th>Başlangıç / Bitiş</th>
+                        <th>İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model)
+                    {
+                        <tr>
+                            <td>@c.Id</td>
+                            <td>
+                                <a asp-controller="Campaign" asp-action="Details" asp-route-id="@c.Id" class="fw-semibold text-dark text-decoration-none">@c.Title</a>
+                                <div class="small text-muted">@c.Product.Name</div>
+                            </td>
+                            <td><span class="badge @c.Status.ToBadgeCssClass()">@c.Status.ToTurkishLabel()</span></td>
+                            <td class="small">
+                                <strong>@c.TotalPaidQuantity</strong> / @c.AvailableStock @c.MeasurementUnit.Symbol
+                                @if (c.FinalDiscountPercentage.HasValue)
+                                {
+                                    <div class="text-success">Nihai: %@c.FinalDiscountPercentage.Value.ToString("N2")</div>
+                                }
+                            </td>
+                            <td class="small text-muted">
+                                <div>@TurkeyTimeHelper.FormatIstanbulDateTime(c.StartTimeUtc)</div>
+                                <div>@TurkeyTimeHelper.FormatIstanbulDateTime(c.EndTimeUtc)</div>
+                            </td>
+                            <td>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    @if (c.Status == CampaignStatus.Draft)
+                                    {
+                                        <form asp-action="PublishCampaign" asp-route-id="@c.Id" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-success">Yayınla</button>
+                                        </form>
+                                    }
+                                    @if (c.Status is CampaignStatus.Draft or CampaignStatus.Scheduled or CampaignStatus.Active)
+                                    {
+                                        <form asp-action="CancelCampaign" method="post" class="d-flex gap-1" data-confirm="Kampanyayı iptal etmek istiyor musunuz?">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <input type="hidden" name="reason" value="Satıcı tarafından iptal edildi." />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">İptal</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

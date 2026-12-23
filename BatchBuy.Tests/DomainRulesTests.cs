@@ -1,0 +1,158 @@
+using BatchBuy.Enums;
+using BatchBuy.Helpers;
+using BatchBuy.Models;
+using BatchBuy.Services;
+
+namespace BatchBuy.Tests;
+
+public class DomainRulesTests
+{
+    private readonly DiscountService _discountService = new();
+
+    [Theory]
+    [InlineData(10, 10, true)]
+    [InlineData(20, 10, true)]
+    [InlineData(30, 10, true)]
+    [InlineData(11, 10, false)]
+    [InlineData(15, 10, false)]
+    [InlineData(19, 10, false)]
+    [InlineData(0, 10, false)]
+    public void QuantityIncrement_ValidatesCorrectly(int quantity, int minPurchase, bool expected)
+    {
+        Assert.Equal(expected, _discountService.IsValidQuantityIncrement(quantity, minPurchase));
+    }
+
+    [Fact]
+    public void MaxValidSinglePurchase_Stock103Min10_Returns100()
+    {
+        Assert.Equal(100, _discountService.GetMaxValidSinglePurchase(103, 10));
+        Assert.Equal(0, _discountService.GetMaxValidSinglePurchase(9, 10));
+    }
+
+    [Fact]
+    public void TierValidation_RejectsInvalidAndAcceptsValid()
+    {
+        var valid = _discountService.ValidateTiers(5m, new[] { (50, 10m), (150, 15m), (300, 22m) });
+        Assert.Empty(valid);
+
+        var nonAscending = _discountService.ValidateTiers(5m, new[] { (100, 10m), (50, 15m) });
+        Assert.NotEmpty(nonAscending);
+
+        var belowBase = _discountService.ValidateTiers(10m, new[] { (50, 8m) });
+        Assert.NotEmpty(belowBase);
+
+        var decreasingDiscount = _discountService.ValidateTiers(5m, new[] { (50, 15m), (100, 12m) });
+        Assert.NotEmpty(decreasingDiscount);
+
+        var hundredPercent = _discountService.ValidateTiers(5m, new[] { (50, 100m) });
+        Assert.NotEmpty(hundredPercent);
+    }
+
+    [Fact]
+    public void DetermineFinalDiscount_UsesHighestReachedTierOrBase()
+    {
+        var tiers = new List<CampaignDiscountTier>
+        {
+            new() { RequiredVolume = 50, DiscountPercentage = 10m },
+            new() { RequiredVolume = 150, DiscountPercentage = 15m },
+            new() { RequiredVolume = 300, DiscountPercentage = 22m }
+        };
+
+        Assert.Equal(5m, _discountService.DetermineFinalDiscount(5m, 40, tiers));
+        Assert.Equal(10m, _discountService.DetermineFinalDiscount(5m, 50, tiers));
+        Assert.Equal(15m, _discountService.DetermineFinalDiscount(5m, 200, tiers));
+        Assert.Equal(22m, _discountService.DetermineFinalDiscount(5m, 500, tiers));
+    }
+
+    [Fact]
+    public void ProgressBar_CapsAt100AndUsesCorrectColors()
+    {
+        Assert.Equal(0, _discountService.CalculateProgressPercent(0, 200));
+        Assert.Equal(100, _discountService.CalculateProgressPercent(250, 200));
+        Assert.Equal("bg-danger", _discountService.GetProgressBarCssClass(24));
+        Assert.Equal("bb-progress-orange", _discountService.GetProgressBarCssClass(25));
+        Assert.Equal("bg-warning", _discountService.GetProgressBarCssClass(50));
+        Assert.Equal("bg-success", _discountService.GetProgressBarCssClass(80));
+    }
+
+    [Fact]
+    public void CampaignPhase_BoundariesWorkProperly()
+    {
+        var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        var campaign = new Campaign
+        {
+            StartTimeUtc = start,
+            DurationDays = 4,
+            FinalWindowMinutes = 60
+        };
+
+        Assert.Equal(CampaignPhase.NotStarted, _discountService.GetCampaignPhase(campaign, start.AddMinutes(-1)));
+        Assert.Equal(CampaignPhase.Day1, _discountService.GetCampaignPhase(campaign, start.AddHours(1)));
+        Assert.Equal(CampaignPhase.Day2, _discountService.GetCampaignPhase(campaign, start.AddHours(25)));
+        Assert.Equal(CampaignPhase.Immediate, _discountService.GetCampaignPhase(campaign, start.AddHours(50)));
+        Assert.Equal(CampaignPhase.FinalWindow, _discountService.GetCampaignPhase(campaign, start.AddDays(4).AddMinutes(-30)));
+        Assert.Equal(CampaignPhase.Ended, _discountService.GetCampaignPhase(campaign, start.AddDays(4)));
+    }
+
+    [Fact]
+    public void CurrencyHelper_TurkishFormattingAndParsing()
+    {
+        Assert.Equal("1.250,00 ₺", CurrencyHelper.FormatTry(1250m));
+        Assert.Equal(570.00m, CurrencyHelper.CalculateAmount(1, 600m, 5m));
+
+        Assert.True(CurrencyHelper.TryParseTurkishDecimal("1.250,75", out var parsed1));
+        Assert.Equal(1250.75m, parsed1);
+
+        Assert.True(CurrencyHelper.TryParseTurkishDecimal("99,50", out var parsed2));
+        Assert.Equal(99.50m, parsed2);
+
+        Assert.False(CurrencyHelper.TryParseTurkishDecimal("abc", out _));
+    }
+
+    [Fact]
+    public void AddressNormalization_RespectsTurkishCulture()
+    {
+        var key1 = CurrencyHelper.NormalizeAddressKey("istanbul", "kadıköy", "  Moda   Cad. 10 ", "34710");
+        var key2 = CurrencyHelper.NormalizeAddressKey("İSTANBUL", "KADIKÖY", "MODA CAD. 10", "34710");
+        Assert.Equal(key1, key2);
+    }
+
+    [Fact]
+    public void TurkeyTimeHelper_RoundTripsUtcAndIstanbul()
+    {
+        var istanbul = new DateTime(2026, 12, 23, 15, 30, 0);
+        var utc = TurkeyTimeHelper.IstanbulToUtc(istanbul);
+        Assert.Equal(12, utc.Hour); // UTC+3
+        var back = TurkeyTimeHelper.UtcToIstanbul(utc);
+        Assert.Equal(15, back.Hour);
+    }
+
+    [Fact]
+    public void FileSignatureValidation_DetectsFakeHeaders()
+    {
+        byte[] validPng = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x00 };
+        byte[] validPdf = { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34 };
+        byte[] fakePng = { 0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00 };
+
+        Assert.True(FileStorageService.HasValidSignature(".png", validPng, validPng.Length));
+        Assert.True(FileStorageService.HasValidSignature(".pdf", validPdf, validPdf.Length));
+        Assert.False(FileStorageService.HasValidSignature(".png", fakePng, fakePng.Length));
+    }
+
+    [Fact]
+    public void CashbackCalculation_RoundingAwayFromZero()
+    {
+        var initialPaid = CurrencyHelper.CalculateAmount(10, 600m, 5m); // 5700.00
+        var finalAt22 = CurrencyHelper.CalculateAmount(10, 600m, 22m); // 4680.00
+        var cashback = Math.Max(0m, CurrencyHelper.RoundMoney(initialPaid - finalAt22));
+        Assert.Equal(1020.00m, cashback);
+    }
+
+    [Fact]
+    public void EnumDisplayHelper_ProvidesTurkishLabels()
+    {
+        Assert.Equal("Planlandı", CampaignStatus.Scheduled.ToTurkishLabel());
+        Assert.Equal("Yönetici Kontrolünde", PaymentStatus.PaidAndHeld.ToTurkishLabel());
+        Assert.Equal("Ek Bilgi Gerekli", VerificationStatus.MoreInformationRequired.ToTurkishLabel());
+    }
+}

@@ -1,0 +1,22 @@
+# BatchBuy (ASP.NET Core MVC)
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+.vscode/
+TestResults/
+*.log
+
+# Local sensitive configuration
+appsettings.Local.json
+secrets.json
+
+# Uploaded user files (products & private documents)
+wwwroot/uploads/
+App_Data/uploads/
+
+# OS files
+Thumbs.db
+.DS_Store

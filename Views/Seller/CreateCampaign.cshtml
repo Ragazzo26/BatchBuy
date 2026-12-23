@@ -1,0 +1,116 @@
+@{
+    ViewData["Title"] = "Yeni Kampanya Oluştur";
+    var products = (List<Product>)ViewBag.Products;
+    var defaultStart = TurkeyTimeHelper.NowIstanbul().AddHours(1).ToString("yyyy-MM-ddTHH:mm");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="bb-section-title mb-0">Yeni Kampanya Oluştur</h2>
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">← Satıcı Paneli</a>
+</div>
+
+<div class="bb-card p-4">
+    <div class="alert alert-info small">
+        Yayınlandıktan sonra ürün, birim, fiyat, stok, minimum alım, temel indirim, kademeler, alıcı limiti ve tarih alanları kilitlenir; yalnızca açıklama düzenlenebilir.
+    </div>
+    <form asp-action="CreateCampaign" method="post">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Ürün</label>
+                <select name="productId" class="form-select" required>
+                    @foreach (var p in products)
+                    {
+                        <option value="@p.Id">@p.Name (@p.MeasurementUnit.Symbol)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Kampanya Başlığı</label>
+                <input name="title" class="form-control" required />
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Açıklama</label>
+                <textarea name="description" class="form-control" rows="2" required></textarea>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Birim Fiyat (₺, KDV dahil)</label>
+                <input type="text" name="campaignUnitPrice" class="form-control" placeholder="Örn: 600,00" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Toplam Stok</label>
+                <input type="number" name="availableStock" class="form-control" min="1" value="500" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Min. Alım / Kat</label>
+                <input type="number" name="minPurchaseQuantity" class="form-control" min="1" value="10" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Temel İndirim (%)</label>
+                <input type="text" name="baseDiscount" class="form-control" value="5,00" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Başlangıç (İstanbul Saati)</label>
+                <input type="datetime-local" name="startTimeIstanbul" class="form-control" value="@defaultStart" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Süre (Gün)</label>
+                <select name="durationDays" class="form-select">
+                    <option value="3">3 Gün</option>
+                    <option value="4">4 Gün</option>
+                    <option value="5" selected>5 Gün</option>
+                    <option value="6">6 Gün</option>
+                    <option value="7">7 Gün</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Son Pencere</label>
+                <select name="finalWindowMinutes" class="form-select">
+                    <option value="30">30 dk</option>
+                    <option value="60" selected>60 dk</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Maks. Alıcı (ops.)</label>
+                <input type="number" name="maxBuyers" class="form-control" min="1" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Limit Türü</label>
+                <select name="buyerCapMode" class="form-select">
+                    <option value="ByBusinessId">İşletme Bazlı</option>
+                    <option value="ByDeliveryAddress">Adres Bazlı</option>
+                </select>
+            </div>
+
+            <div class="col-12"><hr class="my-2" /><h6 class="fw-bold mb-0">İndirim Kademeleri (1–3)</h6></div>
+            <div class="col-md-2">
+                <label class="form-label small">1. Kademe Hacim</label>
+                <input type="number" name="tier1Volume" class="form-control form-control-sm" value="50" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">1. İndirim (%)</label>
+                <input type="text" name="tier1Discount" class="form-control form-control-sm" value="10,00" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">2. Kademe Hacim</label>
+                <input type="number" name="tier2Volume" class="form-control form-control-sm" value="150" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">2. İndirim (%)</label>
+                <input type="text" name="tier2Discount" class="form-control form-control-sm" value="15,00" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">3. Kademe Hacim</label>
+                <input type="number" name="tier3Volume" class="form-control form-control-sm" value="300" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">3. İndirim (%)</label>
+                <input type="text" name="tier3Discount" class="form-control form-control-sm" value="20,00" />
+            </div>
+
+            <div class="col-12 mt-3">
+                <button type="submit" class="btn btn-bb px-4">Taslak Olarak Kaydet</button>
+            </div>
+        </div>
+    </form>
+</div>

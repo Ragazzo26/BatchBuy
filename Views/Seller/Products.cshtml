@@ -1,0 +1,101 @@
+@model List<Product>
+@{
+    ViewData["Title"] = "Ürünlerim";
+    var categories = (List<ProductCategory>)ViewBag.Categories;
+    var units = (List<MeasurementUnit>)ViewBag.Units;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="bb-section-title mb-0">Ürün Yönetimi</h2>
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">← Satıcı Paneli</a>
+</div>
+
+<div class="bb-card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Yeni Ürün Ekle</h5>
+    <form asp-action="CreateProduct" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Ürün Adı</label>
+                <input name="name" class="form-control" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Kategori</label>
+                <select name="categoryId" class="form-select" required>
+                    @foreach (var cat in categories)
+                    {
+                        <option value="@cat.Id">@cat.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ölçü Birimi</label>
+                <select name="measurementUnitId" class="form-select" required>
+                    @foreach (var u in units)
+                    {
+                        <option value="@u.Id">@u.Name (@u.Symbol)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Referans Fiyat (₺, KDV dahil)</label>
+                <input type="text" name="referenceUnitPrice" class="form-control" placeholder="Örn: 1.250,00" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Marka</label>
+                <input name="brand" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">SKU (İsteğe bağlı)</label>
+                <input name="sku" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ürün Görseli (max 5 MB)</label>
+                <input type="file" name="image" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Açıklama</label>
+                <textarea name="description" class="form-control" rows="2" required></textarea>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-bb">Ürünü Kaydet ve Yayınla</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="row g-3">
+    @foreach (var p in Model)
+    {
+        var img = p.Images.Where(i => i.IsActive).OrderByDescending(i => i.IsPrimary).FirstOrDefault();
+        <div class="col-md-6 col-lg-4">
+            <div class="bb-card h-100 d-flex flex-column">
+                @if (img is not null)
+                {
+                    <img src="/uploads/products/@img.StoredFileName" class="bb-card-img" alt="@p.Name" />
+                }
+                else
+                {
+                    <div class="bb-card-img-placeholder"><i class="bi bi-image"></i></div>
+                }
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="badge bg-light text-dark border">@p.Category.Name</span>
+                        <span class="badge @(p.IsActive ? "bg-success" : "bg-danger")">@(p.IsActive ? "Aktif" : "Pasif")</span>
+                    </div>
+                    <h6 class="fw-bold mb-1">@p.Name</h6>
+                    <div class="small text-muted mb-2">@CurrencyHelper.FormatTry(p.ReferenceUnitPrice) / @p.MeasurementUnit.Symbol • Görsel: @p.Images.Count(i => i.IsActive)/5</div>
+                    @if (p.Images.Count(i => i.IsActive) < 5)
+                    {
+                        <form asp-action="UploadProductImage" method="post" enctype="multipart/form-data" class="mt-auto d-flex gap-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@p.Id" />
+                            <input type="file" name="image" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" required />
+                            <button type="submit" class="btn btn-sm btn-bb-outline">Ekle</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>

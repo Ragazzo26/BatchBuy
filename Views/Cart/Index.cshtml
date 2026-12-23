@@ -1,0 +1,75 @@
+@using BatchBuy.Services
+@model List<CartItem>
+@{
+    ViewData["Title"] = "Sepetim";
+    var discountService = (DiscountService)ViewBag.DiscountService;
+    var biz = (BusinessProfile)ViewBag.Business;
+}
+
+<h2 class="bb-section-title mb-2">Sepetim</h2>
+<p class="small text-muted mb-3">Her kampanya kalemi bağımsız olarak kendi siparişine dönüştürülür. Ödenmemiş rezervasyonlar stok ayırmaz.</p>
+
+<partial name="_SimulationNotice" />
+
+@if (!Model.Any())
+{
+    <div class="bb-card p-5 text-center text-muted">
+        <i class="bi bi-cart-x fs-1 d-block mb-2"></i>
+        Sepetinizde henüz kampanya bulunmuyor.
+        <div class="mt-3">
+            <a asp-controller="Campaign" asp-action="Index" class="btn btn-bb">Kampanyaları Keşfet</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var item in Model)
+        {
+            var phase = discountService.GetCampaignPhase(item.Campaign, DateTime.UtcNow);
+            var expected = CurrencyHelper.CalculateAmount(item.Quantity, item.Campaign.CampaignUnitPrice, item.Campaign.BaseDiscount);
+            <div class="bb-card p-3">
+                <div class="row align-items-center g-3">
+                    <div class="col-md-5">
+                        <div class="fw-bold"><a asp-controller="Campaign" asp-action="Details" asp-route-id="@item.CampaignId" class="text-dark text-decoration-none">@item.Campaign.Title</a></div>
+                        <div class="small text-muted">@item.Campaign.SellerBusinessProfile.CompanyName • @phase.ToTurkishLabel()</div>
+                        <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>@item.DeliveryAddress.Title (@item.DeliveryAddress.District/@item.DeliveryAddress.City)</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small text-muted">Miktar: <strong>@item.Quantity @item.Campaign.MeasurementUnit.Symbol</strong></div>
+                        <div class="fw-bold text-bb-orange">@CurrencyHelper.FormatTry(expected)</div>
+                        <div class="small text-muted">Baz indirim (%@item.Campaign.BaseDiscount.ToString("N2")), KDV dahil</div>
+                    </div>
+                    <div class="col-md-4 d-flex flex-wrap justify-content-md-end gap-2">
+                        @if (biz.VerificationStatus == VerificationStatus.Approved && item.Campaign.Status == CampaignStatus.Active)
+                        {
+                            @if (phase == CampaignPhase.Day1)
+                            {
+                                <form asp-action="ProcessItem" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <input type="hidden" name="payNow" value="false" />
+                                    <button type="submit" class="btn btn-sm btn-bb-outline">Rezerve Et</button>
+                                </form>
+                            }
+                            <form asp-action="ProcessItem" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="payNow" value="true" />
+                                <button type="submit" class="btn btn-sm btn-bb">Hemen Öde</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">İşlem için onay gerekli</span>
+                        }
+                        <form asp-action="Remove" asp-route-id="@item.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

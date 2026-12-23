@@ -1,0 +1,76 @@
+@model BatchBuy.ViewModels.CorporateInquiryViewModel
+@{
+    ViewData["Title"] = "Kurumsal Çözümler";
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <h2 class="bb-section-title mb-2">Kurumsal Çözümler</h2>
+        <p class="text-muted mb-3">Zincir işletmeler, oteller ve yüksek hacimli satın alma ekipleri için özel toplu alım kampanyaları oluşturuyoruz.</p>
+        <partial name="_SimulationNotice" />
+        <div class="bb-card p-4">
+            <h6 class="fw-bold mb-3">Neden Kurumsal BatchBuy?</h6>
+            <ul class="list-unstyled small text-muted mb-0 d-flex flex-column gap-2">
+                <li><i class="bi bi-check-circle text-bb-orange me-2"></i>Planlı tedarik ve kademeli fiyat avantajı</li>
+                <li><i class="bi bi-check-circle text-bb-orange me-2"></i>Birden fazla teslimat adresi desteği</li>
+                <li><i class="bi bi-check-circle text-bb-orange me-2"></i>KDV ve teslimat dahil şeffaf birim fiyatlar</li>
+                <li><i class="bi bi-check-circle text-bb-orange me-2"></i>Yönetici onaylı tedarikçi ağı</li>
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="bb-card p-4">
+            <h5 class="fw-bold mb-3">Teklif ve İletişim Formu</h5>
+            <form asp-action="Corporate" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="CompanyName" class="form-label"></label>
+                        <input asp-for="CompanyName" class="form-control" />
+                        <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ContactName" class="form-label"></label>
+                        <input asp-for="ContactName" class="form-control" />
+                        <span asp-validation-for="ContactName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Phone" class="form-label"></label>
+                        <input asp-for="Phone" class="form-control" />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ProductInterest" class="form-label"></label>
+                        <input asp-for="ProductInterest" class="form-control" placeholder="Örn: Kahve, ambalaj, un" />
+                        <span asp-validation-for="ProductInterest" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="EstimatedVolume" class="form-label"></label>
+                        <input asp-for="EstimatedVolume" class="form-control" placeholder="Örn: Aylık 500 kg" />
+                        <span asp-validation-for="EstimatedVolume" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Message" class="form-label"></label>
+                        <textarea asp-for="Message" class="form-control" rows="4"></textarea>
+                        <span asp-validation-for="Message" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-bb px-4">
+                            <i class="bi bi-send me-2"></i>Talebi Gönder
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

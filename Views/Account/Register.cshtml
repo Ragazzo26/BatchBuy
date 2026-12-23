@@ -1,0 +1,95 @@
+@model BatchBuy.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "Kayıt Ol";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="bb-card p-4">
+            <h3 class="fw-bold mb-1">İşletme Kaydı</h3>
+            <p class="small text-muted mb-3">BatchBuy B2B toplu satın alma pazaryerine katılmak için işletme bilgilerinizi giriniz.</p>
+            <partial name="_SimulationNotice" />
+
+            <form asp-action="Register" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <h6 class="fw-bold text-bb-orange mb-2">1. Hesap Bilgileri</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" autocomplete="email" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ConfirmPassword" class="form-label"></label>
+                        <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="AccountIntent" class="form-label d-block"></label>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" asp-for="AccountIntent" value="Buyer" id="intentBuyer" checked />
+                            <label class="form-check-label" for="intentBuyer">Alıcı</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" asp-for="AccountIntent" value="BuyerAndSeller" id="intentBoth" />
+                            <label class="form-check-label" for="intentBoth">Alıcı ve Satıcı (Satıcı yetkisi yönetici onayı sonrası verilir)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold text-bb-orange mb-2">2. İşletme Profili</h6>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="CompanyName" class="form-label"></label>
+                        <input asp-for="CompanyName" class="form-control" />
+                        <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="BusinessType" class="form-label"></label>
+                        <input asp-for="BusinessType" class="form-control" placeholder="Örn: Kafe, Restoran, Fırın, KOBİ" />
+                        <span asp-validation-for="BusinessType" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="BusinessPhone" class="form-label"></label>
+                        <input asp-for="BusinessPhone" class="form-control" />
+                        <span asp-validation-for="BusinessPhone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="TaxNumber" class="form-label"></label>
+                        <input asp-for="TaxNumber" class="form-control" placeholder="10 haneli VKN veya 11 haneli TCKN" />
+                        <span asp-validation-for="TaxNumber" class="text-danger small"></span>
+                        <div class="form-text">Yalnızca hane sayısı ve rakam formatı kontrol edilir.</div>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="MainAddress" class="form-label"></label>
+                        <textarea asp-for="MainAddress" class="form-control" rows="2"></textarea>
+                        <span asp-validation-for="MainAddress" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="SellerApplicationNote" class="form-label"></label>
+                        <textarea asp-for="SellerApplicationNote" class="form-control" rows="2" placeholder="Alıcı ve Satıcı seçeneğini işaretlediyseniz tedarik ettiğiniz ürün gruplarını belirtebilirsiniz."></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-bb px-4">Hesap Oluştur</button>
+                <a asp-action="Login" class="btn btn-link text-muted">Zaten hesabım var</a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,81 @@
+@model CampaignOrder
+@{
+    ViewData["Title"] = "Simülasyon Ödeme";
+    var serverAmount = CurrencyHelper.CalculateAmount(Model.Quantity, Model.Campaign.CampaignUnitPrice, Model.Campaign.BaseDiscount);
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="bb-card p-4">
+            <h3 class="fw-bold mb-1">Ödeme Simülasyonu</h3>
+            <p class="small text-muted mb-3">Sipariş #@Model.Id — @Model.Campaign.Title</p>
+            <partial name="_SimulationNotice" />
+
+            <table class="table table-sm mb-3">
+                <tr>
+                    <td class="text-muted">Tedarikçi</td>
+                    <td class="fw-semibold text-end">@Model.Campaign.SellerBusinessProfile.CompanyName</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Miktar</td>
+                    <td class="fw-semibold text-end">@Model.Quantity @Model.Campaign.MeasurementUnit.Symbol</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Birim Fiyat (KDV ve teslimat dahil)</td>
+                    <td class="text-end">@CurrencyHelper.FormatTry(Model.Campaign.CampaignUnitPrice)</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Temel İndirim</td>
+                    <td class="text-end">%@Model.Campaign.BaseDiscount.ToString("N2")</td>
+                </tr>
+                <tr class="table-light">
+                    <td class="fw-bold">Ödenecek Tutar (Simülasyon)</td>
+                    <td class="fw-bold text-end text-bb-orange fs-5">@CurrencyHelper.FormatTry(serverAmount)</td>
+                </tr>
+            </table>
+
+            <p class="small text-muted">Teslimat Adresi: @Model.DeliveryAddressSnapshot</p>
+
+            @if (Model.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <form asp-action="Simulate" method="post" class="flex-fill">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.Id" />
+                        <input type="hidden" name="succeed" value="true" />
+                        <button type="submit" class="btn btn-success w-100 py-2">
+                            <i class="bi bi-check-circle me-2"></i>Başarılı Ödeme Simüle Et
+                        </button>
+                    </form>
+                    <form asp-action="Simulate" method="post" class="flex-fill">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.Id" />
+                        <input type="hidden" name="succeed" value="false" />
+                        <button type="submit" class="btn btn-outline-danger w-100 py-2">
+                            <i class="bi bi-x-circle me-2"></i>Başarısız Ödeme Simüle Et
+                        </button>
+                    </form>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info small mb-0">Bu sipariş şu anda <strong>@Model.Status.ToTurkishLabel()</strong> durumundadır.</div>
+            }
+
+            @if (Model.Payments.Any())
+            {
+                <hr class="my-4" />
+                <h6 class="fw-bold mb-2">Ödeme Deneme Geçmişi</h6>
+                <ul class="list-group list-group-flush small">
+                    @foreach (var p in Model.Payments.OrderByDescending(x => x.AttemptedAtUtc))
+                    {
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span>@p.SimulationReference — @TurkeyTimeHelper.FormatIstanbulDateTime(p.AttemptedAtUtc)</span>
+                            <span class="badge @p.Status.ToBadgeCssClass()">@p.Status.ToTurkishLabel()</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

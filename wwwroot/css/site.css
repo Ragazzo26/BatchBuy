@@ -1,0 +1,226 @@
+:root {
+  --bb-orange: #ee4d2d;
+  --bb-orange-dark: #c9381b;
+  --bb-warm: #fff4ec;
+  --bb-white: #ffffff;
+  --bb-charcoal: #302b2e;
+  --bb-muted: #6e676a;
+  --bb-border: #e8e0dc;
+  --bb-success: #198754;
+}
+
+html {
+  font-size: 15px;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--bb-charcoal);
+  background-color: #faf8f7;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+/* Navbar */
+.bb-navbar {
+  background-color: var(--bb-white);
+  border-bottom: 1px solid var(--bb-border);
+}
+
+.bb-brand {
+  color: var(--bb-orange-dark) !important;
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+.bb-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background-color: var(--bb-orange);
+  color: #fff;
+  margin-right: 0.45rem;
+}
+
+.bb-nav-link {
+  color: var(--bb-charcoal) !important;
+  font-weight: 500;
+}
+
+.bb-nav-link:hover,
+.bb-nav-link.active {
+  color: var(--bb-orange-dark) !important;
+}
+
+/* Buttons */
+.btn-bb {
+  background-color: var(--bb-orange);
+  border-color: var(--bb-orange);
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn-bb:hover,
+.btn-bb:focus {
+  background-color: var(--bb-orange-dark);
+  border-color: var(--bb-orange-dark);
+  color: #fff;
+}
+
+.btn-bb-outline {
+  background-color: transparent;
+  border-color: var(--bb-orange-dark);
+  color: var(--bb-orange-dark);
+  font-weight: 600;
+}
+
+.btn-bb-outline:hover {
+  background-color: var(--bb-orange-dark);
+  border-color: var(--bb-orange-dark);
+  color: #fff;
+}
+
+/* Surfaces */
+.bb-hero {
+  background-color: var(--bb-warm);
+  border: 1px solid var(--bb-border);
+  border-radius: 10px;
+}
+
+.bb-card {
+  background-color: var(--bb-white);
+  border: 1px solid var(--bb-border);
+  border-radius: 8px;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.bb-card:hover {
+  border-color: #d6c8c1;
+  box-shadow: 0 4px 14px rgba(48, 43, 46, 0.08);
+}
+
+.bb-card-img {
+  height: 180px;
+  object-fit: cover;
+  width: 100%;
+  background-color: var(--bb-warm);
+  border-top-left-radius: 7px;
+  border-top-right-radius: 7px;
+}
+
+.bb-card-img-placeholder {
+  height: 180px;
+  background-color: var(--bb-warm);
+  color: var(--bb-orange-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3rem;
+  border-top-left-radius: 7px;
+  border-top-right-radius: 7px;
+}
+
+.bb-discount-badge {
+  background-color: var(--bb-orange-dark);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 4px;
+}
+
+.bb-price-guaranteed {
+  color: var(--bb-charcoal);
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.bb-price-target {
+  color: var(--bb-orange-dark);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.bb-progress {
+  height: 10px;
+  background-color: #efe8e4;
+  border-radius: 6px;
+}
+
+.bb-progress-orange {
+  background-color: var(--bb-orange) !important;
+}
+
+.bb-notice {
+  background-color: var(--bb-warm);
+  border-left: 4px solid var(--bb-orange);
+  border-top: 1px solid var(--bb-border);
+  border-right: 1px solid var(--bb-border);
+  border-bottom: 1px solid var(--bb-border);
+  color: var(--bb-charcoal);
+  font-size: 0.875rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 4px;
+}
+
+.bb-step-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--bb-orange);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.bb-footer {
+  background-color: var(--bb-charcoal);
+  color: #e6e0e3;
+}
+
+.bb-footer a {
+  color: #ffb8a8;
+  text-decoration: none;
+}
+
+.bb-footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.bb-section-title {
+  font-weight: 700;
+  color: var(--bb-charcoal);
+  letter-spacing: -0.01em;
+}
+
+.bb-stat-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--bb-charcoal);
+}
+
+.bb-stat-label {
+  color: var(--bb-muted);
+  font-size: 0.85rem;
+}
+
+.text-bb-orange {
+  color: var(--bb-orange-dark) !important;
+}
+
+.bg-bb-warm {
+  background-color: var(--bb-warm) !important;
+}

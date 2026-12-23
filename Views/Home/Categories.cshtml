@@ -1,0 +1,30 @@
+@model List<ProductCategory>
+@{
+    ViewData["Title"] = "Kategoriler";
+}
+
+<div class="mb-4">
+    <h2 class="bb-section-title">Kategoriler</h2>
+    <p class="text-muted">İşletmenizin ihtiyacına göre ürün kategorisini seçerek aktif ve planlanmış kampanyaları inceleyin.</p>
+</div>
+
+<div class="row g-3">
+    @foreach (var cat in Model)
+    {
+        <div class="col-md-6 col-lg-4">
+            <div class="bb-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <div class="fs-2 text-bb-orange"><i class="bi @cat.IconClass"></i></div>
+                    <div>
+                        <h5 class="fw-bold mb-0">@cat.Name</h5>
+                        <span class="small text-muted">@cat.Products.Count(p => p.IsActive) aktif ürün</span>
+                    </div>
+                </div>
+                <p class="small text-muted flex-grow-1">@cat.Description</p>
+                <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="btn btn-sm btn-bb-outline align-self-start">
+                    Kampanyaları Gör <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+    }
+</div>
