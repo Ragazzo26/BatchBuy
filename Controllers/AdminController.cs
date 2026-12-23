@@ -56,6 +56,7 @@ public class AdminController : Controller
 
         ViewBag.SellerApplications = await _db.SellerApplications
             .Include(a => a.BusinessProfile).ThenInclude(b => b.User)
+            .Include(a => a.BusinessProfile).ThenInclude(b => b.VerificationDocuments)
             .OrderByDescending(a => a.Status == SellerApplicationStatus.Pending)
             .ThenByDescending(a => a.CreatedAtUtc)
             .ToListAsync();

@@ -32,7 +32,7 @@ else
                         <div>
                             <span class="badge @o.Status.ToBadgeCssClass() me-1">@o.Status.ToTurkishLabel()</span>
                             <span class="badge @o.Campaign.Status.ToBadgeCssClass() me-1">Kampanya: @o.Campaign.Status.ToTurkishLabel()</span>
-                            <strong>#@o.Id — @o.Campaign.Title</strong>
+                            <strong>#@o.Id • @o.Campaign.Title</strong>
                             <div class="small text-muted">
                                 Alıcı: @o.BusinessProfile.CompanyName • Miktar: @o.Quantity @o.Campaign.MeasurementUnit.Symbol • Tahsil Edilen: @CurrencyHelper.FormatTry(o.InitialAmountPaid)
                             </div>
@@ -73,13 +73,13 @@ else
 
                 @if (o.Shipment is not null)
                 {
-                    <div class="small text-success mt-2"><i class="bi bi-truck me-1"></i>@o.Shipment.CarrierName — Takip No: <code>@o.Shipment.TrackingNumber</code></div>
+                    <div class="small text-success mt-2"><i class="bi bi-truck me-1" aria-hidden="true"></i>@o.Shipment.CarrierName • Takip No: <code>@o.Shipment.TrackingNumber</code></div>
                 }
 
                 @if (o.Dispute is not null)
                 {
                     <div class="alert alert-danger py-2 px-3 small mt-2 mb-0">
-                        <strong>İtiraz (@o.Dispute.Status.ToTurkishLabel()):</strong> @o.Dispute.Reason — @o.Dispute.Description
+                        <strong>İtiraz (@o.Dispute.Status.ToTurkishLabel()):</strong> @o.Dispute.Reason: @o.Dispute.Description
                         @if (o.Dispute.SellerResponse is not null)
                         {
                             <div class="mt-1"><strong>Yanıtınız:</strong> @o.Dispute.SellerResponse.Message</div>

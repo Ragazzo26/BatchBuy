@@ -63,3 +63,9 @@ Root Folder: `C:\Users\Muhammad Gavin R\MVC\BatchBuy`
   - Rebuilt `Views/Home/HowItWorks.cshtml` with standardized 4-column illustration frames (`128×104`), equal-height step cards, flattened `Cashback` vs `İade` comparison cards (removed nested boxes), and removed the `Test Ortamı` banner from the informational page.
   - Updated `AdminActionLog.Reason` to nullable (`20261223233040_MakeAdminActionLogReasonNullable` applied cleanly to `.\SQLEXPRESS`).
   - Enforced conditional Admin reason validation: optional for `Onayla` / `Reactivate`, required for `Reddet` / `Ek Bilgi Gerekli` / `Suspend` (both client JS and server-side).
+- **Controlled Workflow Phase 1–3 (EF Coverage Audit, Design Review & UI Corrections)** — `[Tested]`
+  - Created `EF_CORE_COURSE_COVERAGE.md` and `DECISIONS.md`; refined `DESIGN.md`.
+  - Aligned Navbar Logo + Search Box + Cart Icon on a shared horizontal midline, added live cart item badge, and made all public links accessible on mobile (`390px`).
+  - Removed `_SimulationNotice` (`Test Ortamı`) banners from ordinary browsing/profile/dashboard pages (kept discreetly on `Checkout/Pay`), and eliminated 100% of em dashes (`—`) across all Razor Views (Antislop `R-02`).
+  - Added inline booking quantity update form + plain-Turkish "waiting for campaign close" message in `Alıcı Paneli`, 0-product onboarding guide in `Satıcı → Yeni Kampanya`, inline campaign description editor (`UpdateCampaignDescription`), and side-by-side business verification badge inside `Admin → Satıcı Başvuruları`.
+  - Release build verified: **0 Warnings, 0 Errors**.

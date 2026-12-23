@@ -29,8 +29,6 @@
     </div>
 </div>
 
-<partial name="_SimulationNotice" />
-
 <!-- Actionable KPI Cards with clear Turkish explanations -->
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-4 col-xl-2">
@@ -138,8 +136,12 @@
                     <div class="border rounded p-2 small">
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <strong>@a.BusinessProfile.CompanyName</strong>
-                            <span class="badge @a.Status.ToBadgeCssClass()">@a.Status.ToTurkishLabel()</span>
+                            <div class="d-flex flex-wrap gap-1">
+                                <span class="badge @a.BusinessProfile.VerificationStatus.ToBadgeCssClass()" title="İşletme Doğrulama Durumu">İşletme: @a.BusinessProfile.VerificationStatus.ToTurkishLabel()</span>
+                                <span class="badge @a.Status.ToBadgeCssClass()" title="Satıcı Başvuru Durumu">Satıcı: @a.Status.ToTurkishLabel()</span>
+                            </div>
                         </div>
+                        <div class="text-muted">VKN/TCKN: @a.BusinessProfile.TaxNumber • @a.BusinessProfile.User.Email</div>
                         <div class="text-muted">@a.ApplicationNote</div>
                         <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2 js-review-form" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
@@ -241,7 +243,7 @@
                 var refAmt = p.CampaignOrder.RefundTransactions.Sum(r => r.Amount);
                 var net = Math.Max(0m, p.CampaignOrder.InitialAmountPaid - cbAmt - refAmt);
                 <div class="border rounded p-2 small mb-2">
-                    <div class="fw-bold">Sipariş #@p.CampaignOrderId — @p.CampaignOrder.Campaign.Title</div>
+                    <div class="fw-bold">Sipariş #@p.CampaignOrderId • @p.CampaignOrder.Campaign.Title</div>
                     <div class="text-muted">Tahsil: @CurrencyHelper.FormatTry(p.CampaignOrder.InitialAmountPaid) • Cashback: @CurrencyHelper.FormatTry(cbAmt) • İade: @CurrencyHelper.FormatTry(refAmt)</div>
                     <div class="fw-semibold text-success">Net Aktarılacak: @CurrencyHelper.FormatTry(net)</div>
                     <form asp-action="ReleasePayment" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Ödeme aktarım kaydını tamamlamak istiyor musunuz? Bu işlem geri alınamaz.">
@@ -267,7 +269,7 @@
             {
                 <div class="border rounded p-2 small mb-2">
                     <div class="d-flex justify-content-between">
-                        <strong>Sipariş #@d.CampaignOrderId — @d.Reason</strong>
+                        <strong>Sipariş #@d.CampaignOrderId • @d.Reason</strong>
                         <span class="badge bg-danger">@d.Status.ToTurkishLabel()</span>
                     </div>
                     <div class="text-muted">@d.Description</div>
@@ -324,7 +326,7 @@
                 {
                     <div class="border rounded p-2 small">
                         <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="text-truncate"><strong>@u.Email</strong> — @u.FullName</span>
+                            <span class="text-truncate"><strong>@u.Email</strong> (@u.FullName)</span>
                             <span class="badge @(u.IsActive ? "bg-success" : "bg-danger")">@(u.IsActive ? "Aktif" : "Askıda")</span>
                         </div>
                         <form asp-action="ToggleUserActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Kullanıcı hesap durumunu değiştirmek istiyor musunuz?">

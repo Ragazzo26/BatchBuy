@@ -13,7 +13,7 @@
                 <img src="@(payImg ?? ImageHelper.GetCategoryImageUrl(null))" alt="@Model.Campaign.Product.Name" width="68" height="68" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
                 <div>
                     <h3 class="fw-bold mb-0">Ödeme Özeti</h3>
-                    <p class="small text-muted mb-0">Sipariş #@Model.Id — @Model.Campaign.Title</p>
+                    <p class="small text-muted mb-0">Sipariş #@Model.Id • @Model.Campaign.Title</p>
                 </div>
             </div>
             <partial name="_SimulationNotice" />
@@ -86,7 +86,7 @@
                     @foreach (var p in Model.Payments.OrderByDescending(x => x.AttemptedAtUtc))
                     {
                         <li class="list-group-item px-0 d-flex justify-content-between">
-                            <span>@p.SimulationReference — @TurkeyTimeHelper.FormatIstanbulDateTime(p.AttemptedAtUtc)</span>
+                            <span>@p.SimulationReference • @TurkeyTimeHelper.FormatIstanbulDateTime(p.AttemptedAtUtc)</span>
                             <span class="badge @p.Status.ToBadgeCssClass()">@p.Status.ToTurkishLabel()</span>
                         </li>
                     }

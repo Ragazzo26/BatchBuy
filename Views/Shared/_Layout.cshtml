@@ -1,6 +1,9 @@
-﻿@using BatchBuy.Services
+﻿@using BatchBuy.Data
+@using BatchBuy.Services
+@using Microsoft.EntityFrameworkCore
 @inject UserManager<ApplicationUser> UserManager
 @inject NotificationService NotificationService
+@inject ApplicationDbContext DbContext
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -18,29 +21,33 @@
 <body>
     @{
         int unreadCount = 0;
+        int cartCount = 0;
         if (User.Identity?.IsAuthenticated == true)
         {
             var uid = UserManager.GetUserId(User);
             if (!string.IsNullOrEmpty(uid))
             {
                 unreadCount = await NotificationService.GetUnreadCountAsync(uid);
+                cartCount = await DbContext.CartItems
+                    .AsNoTracking()
+                    .CountAsync(ci => ci.BusinessProfile.UserId == uid);
             }
         }
     }
     <header class="sp-header sticky-top">
         <div class="container">
-            <!-- Slim Shopee-style utility bar -->
-            <div class="sp-topbar d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div class="d-flex align-items-center flex-wrap">
+            <!-- Utility bar: all public links accessible across desktop, tablet, and mobile -->
+            <nav class="sp-topbar d-flex justify-content-between align-items-center flex-wrap gap-2" aria-label="Üst menü">
+                <div class="d-flex align-items-center flex-wrap row-gap-1">
                     <a asp-controller="Campaign" asp-action="Index">Kampanyalar</a>
                     <span class="sp-topbar-sep"></span>
                     <a asp-controller="Home" asp-action="Categories">Kategoriler</a>
-                    <span class="sp-topbar-sep d-none d-sm-inline-block"></span>
-                    <a asp-controller="Home" asp-action="HowItWorks" class="d-none d-sm-inline">Nasıl Çalışır?</a>
-                    <span class="sp-topbar-sep d-none d-md-inline-block"></span>
-                    <a asp-controller="Home" asp-action="Corporate" class="d-none d-md-inline">Kurumsal Çözümler</a>
+                    <span class="sp-topbar-sep"></span>
+                    <a asp-controller="Home" asp-action="HowItWorks">Nasıl Çalışır?</a>
+                    <span class="sp-topbar-sep"></span>
+                    <a asp-controller="Home" asp-action="Corporate">Kurumsal Çözümler</a>
                 </div>
-                <div class="d-flex align-items-center flex-wrap">
+                <div class="d-flex align-items-center flex-wrap row-gap-1">
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <a asp-controller="Notification" asp-action="Index" class="position-relative">
@@ -68,16 +75,16 @@
                                 <i class="bi bi-person-circle me-1" aria-hidden="true"></i>Hesabım
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                                <li><a class="dropdown-item" asp-controller="Business" asp-action="Profile"><i class="bi bi-building me-2"></i>İşletme Profilim</a></li>
-                                <li><a class="dropdown-item" asp-controller="Buyer" asp-action="Index"><i class="bi bi-bag-check me-2"></i>Alıcı Paneli</a></li>
+                                <li><a class="dropdown-item" asp-controller="Business" asp-action="Profile"><i class="bi bi-building me-2" aria-hidden="true"></i>İşletme Profilim</a></li>
+                                <li><a class="dropdown-item" asp-controller="Buyer" asp-action="Index"><i class="bi bi-bag-check me-2" aria-hidden="true"></i>Alıcı Paneli</a></li>
                                 @if (User.IsInRole("Seller"))
                                 {
-                                    <li><a class="dropdown-item" asp-controller="Seller" asp-action="Index"><i class="bi bi-shop me-2"></i>Satıcı Paneli</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Seller" asp-action="Index"><i class="bi bi-shop me-2" aria-hidden="true"></i>Satıcı Paneli</a></li>
                                 }
                                 @if (User.IsInRole("Admin"))
                                 {
                                     <li><hr class="dropdown-divider" /></li>
-                                    <li><a class="dropdown-item fw-semibold text-bb-orange" asp-controller="Admin" asp-action="Index"><i class="bi bi-shield-lock me-2"></i>Yönetici Paneli</a></li>
+                                    <li><a class="dropdown-item fw-semibold text-bb-orange" asp-controller="Admin" asp-action="Index"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Yönetici Paneli</a></li>
                                 }
                                 <li><hr class="dropdown-divider" /></li>
                                 <li>
@@ -96,38 +103,44 @@
                         <a asp-controller="Account" asp-action="Login" class="fw-semibold">Giriş Yap</a>
                     }
                 </div>
-            </div>
+            </nav>
 
-            <!-- Main Shopee logo + full search bar + cart row -->
-            <div class="sp-mainbar row align-items-center g-2 g-md-3">
-                <div class="col-auto">
-                    <a class="sp-brand d-flex align-items-center" asp-controller="Home" asp-action="Index" aria-label="BatchBuy Ana Sayfa">
-                        <span class="sp-brand-logo-wrap">
-                            <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" class="sp-brand-logo" />
-                        </span>
-                    </a>
-                </div>
-                <div class="col">
-                    <form asp-controller="Campaign" asp-action="Index" method="get" role="search">
-                        <div class="sp-search-box">
-                            <input type="text" name="search" value="@Context.Request.Query["search"]" placeholder="Ürün, kategori veya tedarikçi ara..." aria-label="Kampanya ara" />
-                            <button type="submit" class="sp-search-btn" aria-label="Ara">
-                                <i class="bi bi-search" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                    </form>
-                    <div class="sp-hot-links d-none d-md-flex">
-                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Kahve">Espresso Kahve</a>
-                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Bardak">Karton Bardak</a>
-                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Unu">Pastacılık Unu</a>
-                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Sütü">Barista Sütü</a>
-                        <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon">Yakında Bitenler</a>
+            <!-- Main search row: Logo, Search Box, and Cart share exact horizontal midline -->
+            <div class="sp-mainbar">
+                <div class="row align-items-center g-2 g-md-3">
+                    <div class="col-auto">
+                        <a class="sp-brand d-flex align-items-center" asp-controller="Home" asp-action="Index" aria-label="BatchBuy Ana Sayfa">
+                            <span class="sp-brand-logo-wrap">
+                                <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" class="sp-brand-logo" width="136" height="34" />
+                            </span>
+                        </a>
+                    </div>
+                    <div class="col">
+                        <form asp-controller="Campaign" asp-action="Index" method="get" role="search">
+                            <div class="sp-search-box">
+                                <input type="text" name="search" value="@Context.Request.Query["search"]" placeholder="Ürün, kategori veya tedarikçi ara..." aria-label="Kampanya ara" />
+                                <button type="submit" class="sp-search-btn" aria-label="Ara">
+                                    <i class="bi bi-search" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="col-auto text-end">
+                        <a asp-controller="Cart" asp-action="Index" class="sp-cart-btn" aria-label="Sepetim" title="Sepetim">
+                            <i class="bi bi-cart3" aria-hidden="true"></i>
+                            @if (cartCount > 0)
+                            {
+                                <span class="sp-cart-badge">@cartCount</span>
+                            }
+                        </a>
                     </div>
                 </div>
-                <div class="col-auto text-end">
-                    <a asp-controller="Cart" asp-action="Index" class="sp-cart-btn" aria-label="Sepetim" title="Sepetim">
-                        <i class="bi bi-cart3" aria-hidden="true"></i>
-                    </a>
+                <div class="sp-hot-links d-none d-md-flex justify-content-center">
+                    <a asp-controller="Campaign" asp-action="Index" asp-route-search="Kahve">Espresso Kahve</a>
+                    <a asp-controller="Campaign" asp-action="Index" asp-route-search="Bardak">Karton Bardak</a>
+                    <a asp-controller="Campaign" asp-action="Index" asp-route-search="Unu">Pastacılık Unu</a>
+                    <a asp-controller="Campaign" asp-action="Index" asp-route-search="Sütü">Barista Sütü</a>
+                    <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon">Yakında Bitenler</a>
                 </div>
             </div>
         </div>
@@ -155,7 +168,7 @@
         <div class="container">
             <div class="row g-4">
                 <div class="col-md-5">
-                    <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:36px;width:auto;" class="mb-2" />
+                    <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:36px;width:auto;object-fit:contain;" class="mb-2" />
                     <p class="small mb-2">İşletmeler için süreli B2B toplu satın alma pazaryeri. Tüm birim fiyatlar KDV ve tedarikçi teslimatı dahildir.</p>
                     <p class="small mb-0 text-muted">
                         Gerçek ödeme sağlayıcısı entegre edilene kadar çevrim içi tahsilat işlemleri devre dışıdır veya yalnızca test ortamında çalışır.

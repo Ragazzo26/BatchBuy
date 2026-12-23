@@ -168,8 +168,6 @@
             <p class="mb-0">@Model.Description</p>
         </div>
 
-        <partial name="_SimulationNotice" />
-
         <div class="bb-card p-4">
             <h5 class="fw-bold mb-3">Kampanyaya Katıl</h5>
             @if (Model.Status != CampaignStatus.Active)
@@ -226,7 +224,7 @@
                             <select name="deliveryAddressId" class="form-select" required>
                                 @foreach (var addr in currentBiz.Addresses.Where(a => a.IsActive))
                                 {
-                                    <option value="@addr.Id" selected="@addr.IsDefault">@addr.Title — @addr.District/@addr.City</option>
+                                    <option value="@addr.Id" selected="@addr.IsDefault">@addr.Title (@addr.District/@addr.City)</option>
                                 }
                             </select>
                         </div>

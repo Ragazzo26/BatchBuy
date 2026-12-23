@@ -241,12 +241,28 @@ input[type="radio"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0.25rem 0.5rem;
 }
 
 .sp-cart-btn:hover {
   color: #fff;
   opacity: 0.9;
+}
+
+.sp-cart-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  background: #ffffff;
+  color: var(--sp-primary);
+  border: 1.5px solid var(--sp-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.18rem 0.42rem;
+  border-radius: 999px;
 }
 
 /* ==================== BUTTONS ==================== */

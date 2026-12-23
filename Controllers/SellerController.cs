@@ -355,6 +355,36 @@ public class SellerController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateCampaignDescription(int id, string description)
+    {
+        var biz = await GetApprovedSellerBusinessAsync();
+        if (biz is null) return Challenge();
+
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            TempData["ErrorMessage"] = "Kampanya açıklaması boş bırakılamaz.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var campaign = await _db.Campaigns.FirstOrDefaultAsync(c => c.Id == id && c.SellerBusinessProfileId == biz.Id);
+        if (campaign is null) return NotFound();
+
+        if (campaign.Status is CampaignStatus.Settled or CampaignStatus.Cancelled)
+        {
+            TempData["ErrorMessage"] = "Sonuçlanmış veya iptal edilmiş kampanyaların açıklaması güncellenemez.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        campaign.Description = description.Trim();
+        campaign.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = "Kampanya açıklaması güncellendi.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CancelCampaign(int id, string reason)
     {
         var biz = await GetApprovedSellerBusinessAsync();
