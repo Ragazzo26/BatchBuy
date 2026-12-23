@@ -1,182 +1,155 @@
 ﻿@model BatchBuy.ViewModels.HomeIndexViewModel
 @{
     ViewData["Title"] = "Ana Sayfa";
-    string[] tileVariants = { "", "bb-cat-tile-peach", "bb-cat-tile-butter", "bb-cat-tile-sage", "", "bb-cat-tile-peach" };
 }
 
-<section class="bb-hero mb-5">
-    <div class="row align-items-center g-5">
-        <div class="col-lg-7">
-            <h1 class="bb-hero-title mb-3">Birlikte alın, toplu indirimle kazanın.</h1>
-            <p class="bb-hero-lead mb-4">
-                Kafeler, restoranlar, fırınlar ve KOBİ'ler aynı üründe birleşir. Toplam ödenmiş hacim arttıkça tüm katılımcılar aynı nihai indirim oranından yararlanır.
+<!-- 1. Shopee-style Hero Banner + 2 Side Promo Cards -->
+<section class="row g-2 mb-2">
+    <div class="col-lg-8">
+        <div class="sp-banner-main h-100">
+            <div class="small fw-semibold text-uppercase mb-1" style="opacity:0.9;letter-spacing:0.06em;">B2B Toplu Satın Alma</div>
+            <h1 class="fw-bold mb-2" style="font-size:clamp(1.6rem,3vw,2.35rem);color:#fff;">Birlikte Alın, Toptan Fiyatla Kazanın</h1>
+            <p class="mb-3" style="max-width:480px;opacity:0.95;">
+                Kafeler, fırınlar ve KOBİ'ler aynı üründe birleşir. Toplam ödenmiş hacim büyüdükçe tüm katılımcılar aynı nihai indirimi alır.
             </p>
-            <div class="d-flex flex-wrap gap-3 align-items-center">
-                <a asp-controller="Campaign" asp-action="Index" class="btn btn-bb-hero">
-                    Kampanyaları İncele
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Campaign" asp-action="Index" class="btn btn-light text-bb-orange fw-bold px-4 rounded-1">
+                    Kampanyaları Keşfet
                 </a>
-                <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-bb-hero-secondary">
+                <a asp-controller="Home" asp-action="HowItWorks" class="btn btn-outline-light fw-semibold px-3 rounded-1">
                     Nasıl Çalışır?
                 </a>
             </div>
         </div>
-        <div class="col-lg-5">
-            <div class="bb-media-frame">
-                <div class="bb-kicker-coral mb-2">Eşit nihai indirim</div>
-                <h5 class="fw-semibold mb-3">Tek kampanya, tek kademe, adil fiyat.</h5>
-                <ul class="list-unstyled small mb-0 d-flex flex-column gap-3 text-muted">
-                    <li class="d-flex align-items-start gap-2">
-                        <i class="bi bi-check2-circle text-success mt-1" aria-hidden="true"></i>
-                        <span>Her işletme kampanyaya temel indirimle katılır.</span>
-                    </li>
-                    <li class="d-flex align-items-start gap-2">
-                        <i class="bi bi-check2-circle text-success mt-1" aria-hidden="true"></i>
-                        <span>Üst kademeye ulaşılırsa aradaki fark <strong>Cashback</strong> olarak tanımlanır.</span>
-                    </li>
-                    <li class="d-flex align-items-start gap-2">
-                        <i class="bi bi-check2-circle text-success mt-1" aria-hidden="true"></i>
-                        <span>Tüm birim fiyatlar KDV ve tedarikçi teslimatı dahildir.</span>
-                    </li>
-                </ul>
+    </div>
+    <div class="col-lg-4 d-flex flex-column gap-2">
+        <a asp-controller="Home" asp-action="HowItWorks" class="sp-banner-side sp-banner-side-1">
+            <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Cashback Güvencesi</div>
+            <div class="fs-5 fw-bold">Üst kademeye çıkarsa fark iade</div>
+            <div class="small" style="opacity:0.9;">Eşit nihai indirim sistemi →</div>
+        </a>
+        <a asp-controller="Account" asp-action="Register" class="sp-banner-side sp-banner-side-2">
+            <div class="small fw-semibold text-uppercase" style="opacity:0.9;">Tedarikçilere Özel</div>
+            <div class="fs-5 fw-bold">Tek kampanyada yüksek hacim</div>
+            <div class="small" style="opacity:0.9;">Satıcı başvurusu yap →</div>
+        </a>
+    </div>
+</section>
+
+<!-- 2. Shopee-style Quick Value Strip -->
+<section class="sp-perks-bar mb-3">
+    <div class="row g-2">
+        <div class="col-6 col-md-3">
+            <div class="sp-perk-item">
+                <i class="bi bi-patch-check-fill sp-perk-icon" aria-hidden="true"></i>
+                <span>Onaylı Tedarikçiler</span>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="sp-perk-item">
+                <i class="bi bi-piggy-bank-fill sp-perk-icon" aria-hidden="true"></i>
+                <span>Otomatik Cashback</span>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="sp-perk-item">
+                <i class="bi bi-truck sp-perk-icon" aria-hidden="true"></i>
+                <span>KDV &amp; Teslimat Dahil</span>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="sp-perk-item">
+                <i class="bi bi-shield-lock-fill sp-perk-icon" aria-hidden="true"></i>
+                <span>Akademik Simülasyon</span>
             </div>
         </div>
     </div>
 </section>
 
-<section class="mb-5">
-    <div class="d-flex justify-content-between align-items-baseline mb-3">
-        <div>
-            <div class="bb-kicker-teal mb-1">Ürün grupları</div>
-            <h2 class="h3 bb-section-title mb-0">Kategoriler</h2>
-        </div>
-        <a asp-controller="Home" asp-action="Categories" class="bb-text-link small">Tüm kategoriler</a>
+<!-- 3. Shopee White Bordered Categories Grid -->
+<section class="sp-section mb-3">
+    <div class="sp-section-header">
+        <h2 class="sp-section-title">Kategoriler</h2>
+        <a asp-controller="Home" asp-action="Categories" class="sp-see-all">Tümünü Gör <i class="bi bi-chevron-right"></i></a>
     </div>
-    <div class="row g-3">
-        @{ int idx = 0; }
+    <div class="sp-cat-grid">
         @foreach (var cat in Model.Categories)
         {
-            var variant = tileVariants[idx % tileVariants.Length];
-            idx++;
-            <div class="col-6 col-md-4 col-lg-2">
-                <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="bb-cat-tile @variant d-block text-center h-100">
-                    <div class="fs-3 mb-2" aria-hidden="true"><i class="bi @cat.IconClass"></i></div>
-                    <div class="fw-medium small">@cat.Name</div>
-                </a>
-            </div>
+            <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="sp-cat-cell">
+                <div class="sp-cat-circle" aria-hidden="true">
+                    <i class="bi @cat.IconClass"></i>
+                </div>
+                <span class="small fw-medium">@cat.Name</span>
+            </a>
         }
     </div>
 </section>
 
-<section class="mb-5">
-    <div class="d-flex justify-content-between align-items-baseline mb-3">
-        <div>
-            <div class="bb-kicker-coral mb-1">Yönetici seçimi</div>
-            <h2 class="h3 bb-section-title mb-0">Öne Çıkan Kampanyalar</h2>
-        </div>
-        <a asp-controller="Campaign" asp-action="Index" class="bb-text-link small">Tümünü görüntüle</a>
-    </div>
-    @if (Model.FeaturedCampaigns.Any())
-    {
-        <div class="row g-3">
-            @foreach (var item in Model.FeaturedCampaigns)
-            {
-                <partial name="_CampaignCard" model="item" />
-            }
-        </div>
-    }
-    else
-    {
-        <div class="bb-card p-4 text-center text-muted">
-            Şu anda öne çıkarılan aktif kampanya bulunmuyor. Tüm aktif kampanyaları görmek için Kampanyalar sayfasını ziyaret edin.
-        </div>
-    }
-</section>
-
+<!-- 4. Flash Sale Style: Yakında Kapananlar -->
 @if (Model.ClosingSoonCampaigns.Any())
 {
-    <section class="mb-5">
-        <div class="d-flex justify-content-between align-items-baseline mb-3">
-            <div>
-                <div class="bb-kicker-coral mb-1">48 saat içinde bitenler</div>
-                <h2 class="h3 bb-section-title mb-0">Yakında Kapanan Kampanyalar</h2>
+    <section class="sp-section mb-3">
+        <div class="sp-section-header">
+            <div class="d-flex align-items-center gap-2">
+                <h2 class="sp-section-title sp-section-title-orange"><i class="bi bi-lightning-charge-fill me-1"></i>Yakında Kapananlar</h2>
+                <span class="badge bg-dark text-white">48 SAAT</span>
             </div>
-            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon" class="bb-text-link small">Sıralamayı aç</a>
+            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon" class="sp-see-all">Tümünü Gör <i class="bi bi-chevron-right"></i></a>
         </div>
-        <div class="row g-3">
-            @foreach (var item in Model.ClosingSoonCampaigns)
-            {
-                <partial name="_CampaignCard" model="item" />
-            }
+        <div class="p-3">
+            <div class="row g-2 g-md-3">
+                @foreach (var item in Model.ClosingSoonCampaigns)
+                {
+                    <partial name="_CampaignCard" model="item" />
+                }
+            </div>
         </div>
     </section>
 }
 
+<!-- 5. Öne Çıkan Kampanyalar -->
+<section class="sp-section mb-3">
+    <div class="sp-section-header">
+        <h2 class="sp-section-title sp-section-title-orange sp-section-underline">Öne Çıkan Kampanyalar</h2>
+        <a asp-controller="Campaign" asp-action="Index" class="sp-see-all">Tümünü Gör <i class="bi bi-chevron-right"></i></a>
+    </div>
+    <div class="p-3">
+        @if (Model.FeaturedCampaigns.Any())
+        {
+            <div class="row g-2 g-md-3">
+                @foreach (var item in Model.FeaturedCampaigns)
+                {
+                    <partial name="_CampaignCard" model="item" />
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-center text-muted py-4">Şu anda öne çıkarılan aktif kampanya bulunmuyor.</div>
+        }
+    </div>
+</section>
+
+<!-- 6. Popüler Kampanyalar -->
 @if (Model.PopularCampaigns.Any())
 {
-    <section class="mb-5">
-        <div class="d-flex justify-content-between align-items-baseline mb-3">
-            <div>
-                <div class="bb-kicker-sage mb-1">Ödenmiş katılıma göre</div>
-                <h2 class="h3 bb-section-title mb-0">Popüler Kampanyalar</h2>
-            </div>
-            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="popular" class="bb-text-link small">Tüm popülerler</a>
+    <section class="sp-section mb-3">
+        <div class="sp-section-header">
+            <h2 class="sp-section-title">Popüler Kampanyalar</h2>
+            <a asp-controller="Campaign" asp-action="Index" asp-route-sort="popular" class="sp-see-all">Tümünü Gör <i class="bi bi-chevron-right"></i></a>
         </div>
-        <div class="row g-3">
-            @foreach (var item in Model.PopularCampaigns)
-            {
-                <partial name="_CampaignCard" model="item" />
-            }
+        <div class="p-3">
+            <div class="row g-2 g-md-3">
+                @foreach (var item in Model.PopularCampaigns)
+                {
+                    <partial name="_CampaignCard" model="item" />
+                }
+            </div>
+            <div class="text-center mt-4 mb-1">
+                <a asp-controller="Campaign" asp-action="Index" class="btn btn-light border px-5 py-2 fw-medium">
+                    Tüm Kampanyaları Gör
+                </a>
+            </div>
         </div>
     </section>
 }
-
-<section class="row g-5 align-items-start my-5">
-    <div class="col-lg-5">
-        <div class="bb-kicker-teal mb-1">Şeffaf akış</div>
-        <h2 class="h3 bb-section-title mb-2">BatchBuy nasıl işler?</h2>
-        <p class="text-muted mb-0">
-            Sadece ödenmiş siparişler toplam hacme ve indirim kademelerine etki eder. Ödenmemiş rezervasyonlar stok veya alıcı limiti tüketmez.
-        </p>
-    </div>
-    <div class="col-lg-7">
-        <div class="bb-workflow-item d-flex gap-3">
-            <span class="bb-workflow-index">01</span>
-            <div>
-                <h6 class="fw-semibold mb-1">Kampanyaya katılın</h6>
-                <p class="small text-muted mb-0">Doğrulanmış işletme hesabınızla 1. günde ücretsiz rezervasyon oluşturun veya doğrudan ödeme yapın.</p>
-            </div>
-        </div>
-        <div class="bb-workflow-item d-flex gap-3">
-            <span class="bb-workflow-index">02</span>
-            <div>
-                <h6 class="fw-semibold mb-1">Ödenmiş hacim büyür</h6>
-                <p class="small text-muted mb-0">Kampanya süresince tüm ödenmiş siparişler ortak hedef hacme eklenir.</p>
-            </div>
-        </div>
-        <div class="bb-workflow-item d-flex gap-3">
-            <span class="bb-workflow-index">03</span>
-            <div>
-                <h6 class="fw-semibold mb-1">Eşit nihai indirim belirlenir</h6>
-                <p class="small text-muted mb-0">Süre dolduğunda ulaşılan en yüksek kademe tüm ödenmiş alıcılara eşit uygulanır.</p>
-            </div>
-        </div>
-        <div class="bb-workflow-item d-flex gap-3 border-bottom">
-            <span class="bb-workflow-index">04</span>
-            <div>
-                <h6 class="fw-semibold mb-1">Teslimat ve Cashback</h6>
-                <p class="small text-muted mb-0">Sipariş tamamlandığında indirim farkı Cashback olarak kesinleşir ve satıcı ödemesi yönetici kontrolünde aktarılır.</p>
-            </div>
-        </div>
-    </div>
-</section>
-
-<section class="bb-closing-band text-center mt-5">
-    <h2 class="h2 bb-section-title mb-2">Tedarikçi olarak katılın</h2>
-    <p class="text-muted mx-auto mb-4" style="max-width:580px;">
-        Stoklarınızı tek kampanyada toplu hacimle değerlendirin ve doğrulanmış B2B işletmelere doğrudan ulaşın.
-    </p>
-    <div class="d-flex justify-content-center flex-wrap gap-3">
-        <a asp-controller="Account" asp-action="Register" class="btn btn-bb-hero">Satıcı Başvurusu Yap</a>
-        <a asp-controller="Home" asp-action="Corporate" class="btn btn-bb-hero-secondary">Kurumsal İletişim</a>
-    </div>
-</section>

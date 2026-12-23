@@ -9,7 +9,7 @@
     <title>@ViewData["Title"] - BatchBuy | B2B Toplu Satın Alma</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -26,100 +26,122 @@
             }
         }
     }
-    <header class="sticky-top">
-        <nav class="navbar navbar-expand-lg bb-navbar py-2" aria-label="Ana menü">
-            <div class="container">
-                <a class="navbar-brand bb-brand d-flex align-items-center" asp-controller="Home" asp-action="Index">
-                    <span class="bb-brand-badge" aria-hidden="true"><i class="bi bi-boxes"></i></span>
-                    BatchBuy
-                </a>
-                <span class="bb-nav-divider d-none d-lg-inline-block mx-2" aria-hidden="true"></span>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Menüyü aç">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
-                        <li class="nav-item">
-                            <a class="nav-link bb-nav-link" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link bb-nav-link" asp-controller="Campaign" asp-action="Index">Kampanyalar</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link bb-nav-link" asp-controller="Home" asp-action="Categories">Kategoriler</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link bb-nav-link" asp-controller="Home" asp-action="HowItWorks">Nasıl Çalışır?</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link bb-nav-link" asp-controller="Home" asp-action="Corporate">Kurumsal Çözümler</a>
-                        </li>
-                    </ul>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        @if (User.Identity?.IsAuthenticated == true)
+    <header class="sp-header sticky-top">
+        <div class="container">
+            <!-- Slim Shopee-style utility bar -->
+            <div class="sp-topbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center flex-wrap">
+                    <a asp-controller="Campaign" asp-action="Index">Kampanyalar</a>
+                    <span class="sp-topbar-sep"></span>
+                    <a asp-controller="Home" asp-action="Categories">Kategoriler</a>
+                    <span class="sp-topbar-sep d-none d-sm-inline-block"></span>
+                    <a asp-controller="Home" asp-action="HowItWorks" class="d-none d-sm-inline">Nasıl Çalışır?</a>
+                    <span class="sp-topbar-sep d-none d-md-inline-block"></span>
+                    <a asp-controller="Home" asp-action="Corporate" class="d-none d-md-inline">Kurumsal Çözümler</a>
+                </div>
+                <div class="d-flex align-items-center flex-wrap">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a asp-controller="Notification" asp-action="Index" class="position-relative">
+                            <i class="bi bi-bell me-1" aria-hidden="true"></i>Bildirimler
+                            @if (unreadCount > 0)
+                            {
+                                <span class="badge rounded-pill bg-warning text-dark ms-1">@unreadCount</span>
+                            }
+                        </a>
+                        <span class="sp-topbar-sep"></span>
+                        <a asp-controller="Buyer" asp-action="Index">Alıcı Paneli</a>
+                        @if (User.IsInRole("Seller"))
                         {
-                            <a class="btn btn-sm btn-bb-outline position-relative" asp-controller="Notification" asp-action="Index" aria-label="Bildirimler" title="Bildirimler">
-                                <i class="bi bi-bell" aria-hidden="true"></i>
-                                @if (unreadCount > 0)
+                            <span class="sp-topbar-sep"></span>
+                            <a asp-controller="Seller" asp-action="Index">Satıcı Paneli</a>
+                        }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <span class="sp-topbar-sep"></span>
+                            <a asp-controller="Admin" asp-action="Index" class="fw-semibold">Yönetici</a>
+                        }
+                        <span class="sp-topbar-sep"></span>
+                        <div class="dropdown d-inline">
+                            <button class="sp-top-link dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>Hesabım
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li><a class="dropdown-item" asp-controller="Business" asp-action="Profile"><i class="bi bi-building me-2"></i>İşletme Profilim</a></li>
+                                <li><a class="dropdown-item" asp-controller="Buyer" asp-action="Index"><i class="bi bi-bag-check me-2"></i>Alıcı Paneli</a></li>
+                                @if (User.IsInRole("Seller"))
                                 {
-                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                                        @unreadCount
-                                    </span>
+                                    <li><a class="dropdown-item" asp-controller="Seller" asp-action="Index"><i class="bi bi-shop me-2"></i>Satıcı Paneli</a></li>
                                 }
-                            </a>
-                            <a class="btn btn-sm btn-bb-outline" asp-controller="Cart" asp-action="Index">
-                                <i class="bi bi-cart3 me-1" aria-hidden="true"></i>Sepetim
-                            </a>
-                            <div class="dropdown">
-                                <button class="btn btn-sm btn-bb dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <i class="bi bi-person-circle me-1" aria-hidden="true"></i>Hesabım
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><a class="dropdown-item" asp-controller="Buyer" asp-action="Index"><i class="bi bi-bag-check me-2" aria-hidden="true"></i>Alıcı Paneli</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Business" asp-action="Profile"><i class="bi bi-building me-2" aria-hidden="true"></i>İşletme Profilim</a></li>
-                                    @if (User.IsInRole("Seller"))
-                                    {
-                                        <li><a class="dropdown-item" asp-controller="Seller" asp-action="Index"><i class="bi bi-shop me-2" aria-hidden="true"></i>Satıcı Paneli</a></li>
-                                    }
-                                    @if (User.IsInRole("Admin"))
-                                    {
-                                        <li><hr class="dropdown-divider" /></li>
-                                        <li><a class="dropdown-item fw-semibold text-bb-orange" asp-controller="Admin" asp-action="Index"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Yönetici Paneli</a></li>
-                                    }
+                                @if (User.IsInRole("Admin"))
+                                {
                                     <li><hr class="dropdown-divider" /></li>
-                                    <li>
-                                        <form asp-controller="Account" asp-action="Logout" method="post" class="px-3">
-                                            @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-sm btn-outline-danger w-100">
-                                                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Çıkış Yap
-                                            </button>
-                                        </form>
-                                    </li>
-                                </ul>
-                            </div>
-                        }
-                        else
-                        {
-                            <a class="nav-link bb-nav-link" asp-controller="Account" asp-action="Login">Giriş Yap</a>
-                            <a class="btn btn-bb" asp-controller="Account" asp-action="Register">Kayıt Ol</a>
-                        }
-                    </div>
+                                    <li><a class="dropdown-item fw-semibold text-bb-orange" asp-controller="Admin" asp-action="Index"><i class="bi bi-shield-lock me-2"></i>Yönetici Paneli</a></li>
+                                }
+                                <li><hr class="dropdown-divider" /></li>
+                                <li>
+                                    <form asp-controller="Account" asp-action="Logout" method="post" class="px-3">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100">Çıkış Yap</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Register" class="fw-semibold">Kayıt Ol</a>
+                        <span class="sp-topbar-sep"></span>
+                        <a asp-controller="Account" asp-action="Login" class="fw-semibold">Giriş Yap</a>
+                    }
                 </div>
             </div>
-        </nav>
+
+            <!-- Main Shopee logo + full search bar + cart row -->
+            <div class="sp-mainbar row align-items-center g-2 g-md-3">
+                <div class="col-auto">
+                    <a class="sp-brand d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
+                        <span class="sp-brand-icon" aria-hidden="true"><i class="bi bi-boxes"></i></span>
+                        <span>BatchBuy</span>
+                    </a>
+                </div>
+                <div class="col">
+                    <form asp-controller="Campaign" asp-action="Index" method="get" role="search">
+                        <div class="sp-search-box">
+                            <input type="text" name="search" value="@Context.Request.Query["search"]" placeholder="Ürün, kategori veya tedarikçi ara..." aria-label="Kampanya ara" />
+                            <button type="submit" class="sp-search-btn" aria-label="Ara">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </form>
+                    <div class="sp-hot-links d-none d-md-flex">
+                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Kahve">Espresso Kahve</a>
+                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Bardak">Karton Bardak</a>
+                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Unu">Pastacılık Unu</a>
+                        <a asp-controller="Campaign" asp-action="Index" asp-route-search="Sütü">Barista Sütü</a>
+                        <a asp-controller="Campaign" asp-action="Index" asp-route-sort="endingSoon">Yakında Bitenler</a>
+                    </div>
+                </div>
+                <div class="col-auto text-end">
+                    <a asp-controller="Cart" asp-action="Index" class="sp-cart-btn" aria-label="Sepetim" title="Sepetim">
+                        <i class="bi bi-cart3" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
     </header>
 
-    <main class="container py-4">
+    <main class="container py-3 py-md-4">
         @if (TempData["SuccessMessage"] is string okMsg)
         {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
                 <i class="bi bi-check-circle me-2" aria-hidden="true"></i>@okMsg
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
             </div>
         }
         @if (TempData["ErrorMessage"] is string errMsg)
         {
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
                 <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>@errMsg
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
             </div>
@@ -127,21 +149,18 @@
         @RenderBody()
     </main>
 
-    <footer class="bb-footer py-5 mt-5">
+    <footer class="sp-footer py-4 mt-4">
         <div class="container">
             <div class="row g-4">
                 <div class="col-md-5">
-                    <div class="d-flex align-items-center mb-2">
-                        <span class="bb-brand-badge" aria-hidden="true"><i class="bi bi-boxes"></i></span>
-                        <h5 class="fw-bold mb-0">BatchBuy</h5>
-                    </div>
+                    <h6>BatchBuy Hakkında</h6>
                     <p class="small mb-2">İşletmeler için süreli B2B toplu satın alma pazaryeri. Tüm birim fiyatlar KDV ve tedarikçi teslimatı dahildir.</p>
-                    <p class="small mb-0">
-                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu uygulama bir üniversite projesi kapsamında geliştirilmiş akademik simülasyondur. Gerçek ödeme, banka transferi, e-Devlet veya GİB entegrasyonu içermez.
+                    <p class="small mb-0 text-muted">
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu uygulama akademik simülasyon amaçlıdır. Gerçek ödeme, banka transferi, e-Devlet veya GİB entegrasyonu içermez.
                     </p>
                 </div>
                 <div class="col-md-3">
-                    <h6 class="fw-semibold mb-2">Platform</h6>
+                    <h6>Platform</h6>
                     <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
                         <li><a asp-controller="Campaign" asp-action="Index">Kampanyalar</a></li>
                         <li><a asp-controller="Home" asp-action="Categories">Kategoriler</a></li>
@@ -150,7 +169,7 @@
                     </ul>
                 </div>
                 <div class="col-md-4">
-                    <h6 class="fw-semibold mb-2">İletişim (Simülasyon)</h6>
+                    <h6>İletişim (Simülasyon)</h6>
                     <p class="small mb-1">destek@batchbuy.test</p>
                     <p class="small mb-2">İstanbul, Türkiye (Europe/Istanbul)</p>
                     <p class="small mb-0">&copy; 2026 BatchBuy</p>
