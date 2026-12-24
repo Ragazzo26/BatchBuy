@@ -6,6 +6,7 @@ public static class ImageHelper
 {
     public const string DemoPrefix = "demo/";
     public const string BrandLogoUrl = "/images/general/batchbuy-logo.png";
+    public const string BrandLogoWhiteUrl = "/images/general/batchbuy-logo-white.png";
 
     public static string GetProductImageUrl(ProductImage? image)
     {

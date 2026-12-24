@@ -20,7 +20,7 @@ Dokumen ini mencatat keputusan produk, arsitektur, UI/UX, dan database pada proy
 | `DEC-009` | 2026-12-24 | Detail pesanan pelanggan, tab filter status, `Gönderim Tarihi`, salin resi | Tambahkan `/Buyer/OrderDetails/{id}`, tab status di Alıcı & Satıcı Paneli, input tanggal kirim, tombol copy resi. | Disetujui ("selesaikan, saya setuju") | Implemented |
 | `DEC-010` | 2026-12-24 | Cakupan EF Core kuliah | Tambah Data Annotations di `Models/`, `.AsNoTracking()` di query baca, & endpoint AJAX POST status toggle di Admin (tanpa `HasData` yang berisiko konflik ID). | Disetujui ("selesaikan, saya setuju") | Implemented |
 | `DEC-011` | 2026-12-24 | Aturan auto-complete 7 hari | Pertahankan auto-complete 7 hari (dengan proteksi itiraz) + info jelas di UI pembeli. | Disetujui ("selesaikan, saya setuju") | Implemented |
-| `DEC-012` | 2026-12-24 | Logo navbar transparan | Pertahankan aset sementara sampai Product Owner mengirim file PNG/SVG transparan. | Disetujui ("next next") | Waiting on Final Logo Asset |
+| `DEC-012` | 2026-12-24 | Logo navbar transparan | Bersihkan background putih menjadi PNG transparan + varian putih untuk navbar oranye tanpa kotak putih. | Disetujui ("udah") | Implemented |
 | `DEC-013` | 2026-12-24 | SQL Server integration test (`BatchBuy_Tests`) & uji Backup/Restore | Buat integration/concurrency test di `BatchBuy_Tests` dan verifikasi nyata backup/restore SQL Server. | Disetujui ("selesaikan, saya setuju") | Implemented |
 
 ---
