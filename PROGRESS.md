@@ -77,3 +77,10 @@ Root Folder: `C:\Users\Muhammad Gavin R\MVC\BatchBuy`
   - Added `BatchBuy.Tests/SqlServerIntegrationTests.cs` running on dedicated SQL Server Express database `BatchBuy_Tests`.
   - Release build & tests verified: **0 Warnings, 0 Errors, 20/20 Passed** (19 unit + 1 SQL Server integration test).
   - Real SQL Server `BACKUP DATABASE` + `RESTORE VERIFYONLY WITH CHECKSUM` executed to SQL Express Backup directory (outside `wwwroot`).
+- **v5.0 Phase 0 & Phase 2 (Branch `simulate-condition`: Clean DB + DevAdmin + Split Registration)** — `[Implemented & Build/Test Verified]`
+  - Switched to branch `simulate-condition`; cleaned all demo data inside SQL transaction (preserved schema, 3 migrations, 3 canonical roles); Dev Admin credentials stored in User Secrets; disabled automatic demo seeding in `DbInitializer.cs`.
+  - Split registration into `/Account/Register` (role choice cards `Alıcı` / `Satıcı`), `/Account/RegisterBuyer` (personal fields only, no `BusinessProfile` required at signup), `/Account/RegisterSeller` (account + business profile + seller application + optional private supporting document), and `/Account/SellerApplicationStatus`.
+  - Enabled creating a new `BusinessProfile` in `BusinessController.Profile` / `UpdateProfile` (`İşletme Bilgilerini Tamamla`) when a Buyer registered without one.
+  - Updated `Cart/Index`, `Campaign/Details`, and `CheckoutController` to guide unprofiled Buyers cleanly to `İşletme Bilgilerini Tamamla` instead of redirecting with errors or `Challenge()`.
+  - Removed stale deleted demo test accounts box from `Views/Account/Login.cshtml`.
+  - Zero new DB migrations needed (`ApplicationUser.BusinessProfile` was already nullable).

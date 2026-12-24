@@ -42,8 +42,16 @@ public class BusinessController : Controller
 
         if (profile is null)
         {
-            TempData["ErrorMessage"] = "İşletme profili bulunamadı.";
-            return RedirectToAction("Index", "Home");
+            var emptyVm = new BusinessProfileViewModel
+            {
+                ContactPersonName = user.FullName,
+                BusinessEmail = user.Email ?? string.Empty,
+                BusinessPhone = user.PhoneNumber ?? string.Empty,
+                VerificationStatus = VerificationStatus.Pending,
+                IsSellerRole = User.IsInRole("Seller")
+            };
+            ViewBag.IsNewProfile = true;
+            return View(emptyVm);
         }
 
         var vm = new BusinessProfileViewModel
@@ -64,6 +72,7 @@ public class BusinessController : Controller
             IsSellerRole = User.IsInRole("Seller")
         };
 
+        ViewBag.IsNewProfile = false;
         return View(vm);
     }
 
@@ -75,10 +84,32 @@ public class BusinessController : Controller
         if (user is null) return Challenge();
 
         var profile = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == user.Id);
-        if (profile is null) return NotFound();
-
         if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = "Lütfen tüm işletme profili alanlarını geçerli şekilde doldurunuz.";
             return RedirectToAction(nameof(Profile));
+        }
+
+        if (profile is null)
+        {
+            profile = new BusinessProfile
+            {
+                UserId = user.Id,
+                CompanyName = model.CompanyName.Trim(),
+                BusinessType = model.BusinessType.Trim(),
+                ContactPersonName = model.ContactPersonName.Trim(),
+                BusinessEmail = model.BusinessEmail.Trim(),
+                BusinessPhone = model.BusinessPhone.Trim(),
+                MainAddress = model.MainAddress.Trim(),
+                TaxNumber = model.TaxNumber.Trim(),
+                VerificationStatus = VerificationStatus.Pending,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            _db.BusinessProfiles.Add(profile);
+            await _db.SaveChangesAsync();
+            TempData["SuccessMessage"] = "İşletme profiliniz oluşturuldu ve doğrulama için yönetici onayına gönderildi.";
+            return RedirectToAction(nameof(Profile));
+        }
 
         profile.CompanyName = model.CompanyName.Trim();
         profile.BusinessType = model.BusinessType.Trim();

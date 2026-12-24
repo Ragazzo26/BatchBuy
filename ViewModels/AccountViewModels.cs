@@ -22,12 +22,52 @@ public class LoginViewModel
     public string? ReturnUrl { get; set; }
 }
 
-public class RegisterViewModel
+public class RegisterBuyerViewModel
 {
-    [Required(ErrorMessage = "Ad soyad zorunludur.")]
-    [StringLength(150)]
-    [Display(Name = "Ad Soyad")]
-    public string FullName { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Ad zorunludur.")]
+    [StringLength(75)]
+    [Display(Name = "Ad")]
+    public string FirstName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Soyad zorunludur.")]
+    [StringLength(75)]
+    [Display(Name = "Soyad")]
+    public string LastName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "E-posta adresi zorunludur.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi giriniz.")]
+    [Display(Name = "E-posta")]
+    public string Email { get; set; } = string.Empty;
+
+    [StringLength(30)]
+    [Display(Name = "Telefon Numarası (İsteğe Bağlı)")]
+    public string? PhoneNumber { get; set; }
+
+    [Required(ErrorMessage = "Şifre zorunludur.")]
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Şifre")]
+    public string Password { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Şifre tekrarı zorunludur.")]
+    [DataType(DataType.Password)]
+    [Compare(nameof(Password), ErrorMessage = "Şifreler eşleşmiyor.")]
+    [Display(Name = "Şifre Tekrarı")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
+public class RegisterSellerViewModel
+{
+    // 1. Account Information
+    [Required(ErrorMessage = "Ad zorunludur.")]
+    [StringLength(75)]
+    [Display(Name = "Ad")]
+    public string FirstName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Soyad zorunludur.")]
+    [StringLength(75)]
+    [Display(Name = "Soyad")]
+    public string LastName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "E-posta adresi zorunludur.")]
     [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi giriniz.")]
@@ -35,7 +75,7 @@ public class RegisterViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Şifre zorunludur.")]
-    [StringLength(100, MinimumLength = 8, ErrorMessage = "Şifre en az 8 karakter olmalıdır.")]
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
     [DataType(DataType.Password)]
     [Display(Name = "Şifre")]
     public string Password { get; set; } = string.Empty;
@@ -46,11 +86,8 @@ public class RegisterViewModel
     [Display(Name = "Şifre Tekrarı")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Hesap türü seçimi zorunludur.")]
-    [Display(Name = "Hesap Amacı")]
-    public string AccountIntent { get; set; } = "Buyer"; // "Buyer" or "BuyerAndSeller"
-
-    [Required(ErrorMessage = "Şirket adı zorunludur.")]
+    // 2. Business Profile
+    [Required(ErrorMessage = "Şirket veya işletme adı zorunludur.")]
     [StringLength(200)]
     [Display(Name = "Şirket / İşletme Adı")]
     public string CompanyName { get; set; } = string.Empty;
@@ -60,24 +97,44 @@ public class RegisterViewModel
     [Display(Name = "İşletme Türü")]
     public string BusinessType { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Telefon numarası zorunludur.")]
+    [StringLength(150)]
+    [Display(Name = "Yetkili Adı (Farklıysa)")]
+    public string? ContactPersonName { get; set; }
+
+    [EmailAddress(ErrorMessage = "Geçerli bir işletme e-posta adresi giriniz.")]
+    [StringLength(150)]
+    [Display(Name = "İşletme E-postası (Farklıysa)")]
+    public string? BusinessEmail { get; set; }
+
+    [Required(ErrorMessage = "İşletme telefonu zorunludur.")]
     [StringLength(30)]
     [Display(Name = "İşletme Telefonu")]
     public string BusinessPhone { get; set; } = string.Empty;
-
-    [Required(ErrorMessage = "Ana adres zorunludur.")]
-    [StringLength(500)]
-    [Display(Name = "Ana İşletme Adresi")]
-    public string MainAddress { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "VKN (10 hane) veya TCKN (11 hane) zorunludur.")]
     [RegularExpression(@"^\d{10,11}$", ErrorMessage = "VKN 10 haneli veya TCKN 11 haneli rakamlardan oluşmalıdır.")]
     [Display(Name = "Vergi Kimlik No (VKN / TCKN)")]
     public string TaxNumber { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = "Ana işletme adresi zorunludur.")]
+    [StringLength(500)]
+    [Display(Name = "Ana İşletme Adresi")]
+    public string MainAddress { get; set; } = string.Empty;
+
+    // 3. Seller Application
+    [Required(ErrorMessage = "Tedarik etmeyi planladığınız ürün gruplarını belirtiniz.")]
+    [StringLength(300)]
+    [Display(Name = "Tedarik Edilecek Ürün Grupları")]
+    public string ProductGroups { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Kısa başvuru açıklaması zorunludur.")]
     [StringLength(1000)]
-    [Display(Name = "Satıcı Başvuru Notu (İsteğe Bağlı)")]
-    public string? SellerApplicationNote { get; set; }
+    [Display(Name = "Kısa Başvuru Açıklaması")]
+    public string SellerApplicationNote { get; set; } = string.Empty;
+
+    [StringLength(500)]
+    [Display(Name = "Ek Bilgi (İsteğe Bağlı)")]
+    public string? AdditionalInfo { get; set; }
 }
 
 public class BusinessProfileViewModel

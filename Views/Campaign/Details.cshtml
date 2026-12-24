@@ -198,9 +198,14 @@
                 </div>
                 <a asp-controller="Buyer" asp-action="Index" class="btn btn-sm btn-bb">Alıcı Paneline Git</a>
             }
-            else if (currentBiz is null || currentBiz.VerificationStatus != VerificationStatus.Approved)
+            else if (currentBiz is null)
             {
-                <div class="alert alert-warning small mb-2">Rezervasyon veya ödeme yapabilmek için işletme doğrulamanızın onaylanmış olması gerekir.</div>
+                <div class="alert alert-warning small mb-2">Rezervasyon veya ödeme yapabilmek için önce işletme bilgilerinizi tamamlamalısınız. Kampanyaları incelemeye devam edebilirsiniz.</div>
+                <a asp-controller="Business" asp-action="Profile" class="btn btn-sm btn-bb">İşletme Bilgilerini Tamamla</a>
+            }
+            else if (currentBiz.VerificationStatus != VerificationStatus.Approved)
+            {
+                <div class="alert alert-warning small mb-2">Rezervasyon veya ödeme yapabilmek için işletme doğrulamanızın onaylanmış olması gerekir (Mevcut durum: <strong>@currentBiz.VerificationStatus.ToTurkishLabel()</strong>).</div>
                 <a asp-controller="Business" asp-action="Profile" class="btn btn-sm btn-bb-outline">İşletme Profiline Git</a>
             }
             else if (!currentBiz.Addresses.Any(a => a.IsActive))

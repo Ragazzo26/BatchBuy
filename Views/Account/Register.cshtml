@@ -1,97 +1,60 @@
-@model BatchBuy.ViewModels.RegisterViewModel
 @{
     ViewData["Title"] = "Kayıt Ol";
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-8">
-        <div class="bb-card p-4">
-            <div class="text-center mb-3">
-                <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:40px;width:auto;" />
-            </div>
-            <h3 class="fw-bold mb-1">İşletme Kaydı</h3>
-            <p class="small text-muted mb-3">BatchBuy B2B toplu satın alma pazaryerine katılmak için işletme bilgilerinizi giriniz.</p>
-
-            <form asp-action="Register" method="post">
-                @Html.AntiForgeryToken()
-                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-
-                <h6 class="fw-bold text-bb-orange mb-2">1. Hesap Bilgileri</h6>
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <label asp-for="FullName" class="form-label"></label>
-                        <input asp-for="FullName" class="form-control" />
-                        <span asp-validation-for="FullName" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Email" class="form-label"></label>
-                        <input asp-for="Email" class="form-control" autocomplete="email" />
-                        <span asp-validation-for="Email" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" autocomplete="new-password" />
-                        <span asp-validation-for="Password" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="ConfirmPassword" class="form-label"></label>
-                        <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
-                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
-                    </div>
-                    <div class="col-12">
-                        <label asp-for="AccountIntent" class="form-label d-block"></label>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" asp-for="AccountIntent" value="Buyer" id="intentBuyer" checked />
-                            <label class="form-check-label" for="intentBuyer">Alıcı</label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" asp-for="AccountIntent" value="BuyerAndSeller" id="intentBoth" />
-                            <label class="form-check-label" for="intentBoth">Alıcı ve Satıcı (Satıcı yetkisi yönetici onayı sonrası verilir)</label>
-                        </div>
-                    </div>
-                </div>
-
-                <h6 class="fw-bold text-bb-orange mb-2">2. İşletme Profili</h6>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label asp-for="CompanyName" class="form-label"></label>
-                        <input asp-for="CompanyName" class="form-control" />
-                        <span asp-validation-for="CompanyName" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="BusinessType" class="form-label"></label>
-                        <input asp-for="BusinessType" class="form-control" placeholder="Örn: Kafe, Restoran, Fırın, KOBİ" />
-                        <span asp-validation-for="BusinessType" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="BusinessPhone" class="form-label"></label>
-                        <input asp-for="BusinessPhone" class="form-control" />
-                        <span asp-validation-for="BusinessPhone" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="TaxNumber" class="form-label"></label>
-                        <input asp-for="TaxNumber" class="form-control" placeholder="10 haneli VKN veya 11 haneli TCKN" />
-                        <span asp-validation-for="TaxNumber" class="text-danger small"></span>
-                        <div class="form-text">Yalnızca hane sayısı ve rakam formatı kontrol edilir.</div>
-                    </div>
-                    <div class="col-12">
-                        <label asp-for="MainAddress" class="form-label"></label>
-                        <textarea asp-for="MainAddress" class="form-control" rows="2"></textarea>
-                        <span asp-validation-for="MainAddress" class="text-danger small"></span>
-                    </div>
-                    <div class="col-12">
-                        <label asp-for="SellerApplicationNote" class="form-label"></label>
-                        <textarea asp-for="SellerApplicationNote" class="form-control" rows="2" placeholder="Alıcı ve Satıcı seçeneğini işaretlediyseniz tedarik ettiğiniz ürün gruplarını belirtebilirsiniz."></textarea>
-                    </div>
-                </div>
-
-                <button type="submit" class="btn btn-bb px-4">Hesap Oluştur</button>
-                <a asp-action="Login" class="btn btn-link text-muted">Zaten hesabım var</a>
-            </form>
+<div class="row justify-content-center py-2 py-md-4">
+    <div class="col-lg-9">
+        <div class="text-center mb-4">
+            <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:44px;width:auto;object-fit:contain;" class="mb-3" width="132" height="44" />
+            <h1 class="h3 fw-bold mb-2">BatchBuy'e nasıl katılmak istiyorsunuz?</h1>
+            <p class="text-muted mb-0">İhtiyacınıza uygun hesap türünü seçerek kayıt işleminize devam edebilirsiniz.</p>
         </div>
+
+        <div class="row g-4 align-items-stretch">
+            <div class="col-md-6">
+                <div class="bb-card p-4 h-100 d-flex flex-column justify-content-between role-choice-card">
+                    <div>
+                        <div class="role-choice-icon mb-3">
+                            <i class="bi bi-bag-check" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="h4 fw-bold mb-2">Alıcı</h2>
+                        <p class="text-muted mb-3">
+                            İşletmeniz için toplu alım kampanyalarına katılın ve avantajlı fiyatlardan yararlanın.
+                        </p>
+                        <ul class="list-unstyled small text-muted d-flex flex-column gap-2 mb-4">
+                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Yalnızca temel hesap bilgileriyle hızlı kayıt</li>
+                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Kampanyaları ve tedarikçileri hemen inceleme</li>
+                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>İşletme doğrulamasını sipariş öncesinde tamamlama</li>
+                        </ul>
+                    </div>
+                    <a asp-action="RegisterBuyer" class="btn btn-bb w-100 py-2">Alıcı Olarak Kayıt Ol</a>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="bb-card p-4 h-100 d-flex flex-column justify-content-between role-choice-card">
+                    <div>
+                        <div class="role-choice-icon role-choice-icon-dark mb-3">
+                            <i class="bi bi-shop" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="h4 fw-bold mb-2">Satıcı</h2>
+                        <p class="text-muted mb-3">
+                            Ürünlerinizi işletmelere sunun, kampanyalar oluşturun ve yeni müşterilere ulaşın.
+                        </p>
+                        <ul class="list-unstyled small text-muted d-flex flex-column gap-2 mb-4">
+                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>İşletme profili ve satıcı başvurusu tek adımda</li>
+                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Yönetici onayı sonrası ürün ve kampanya yayınlama</li>
+                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Diğer tedarikçilerin kampanyalarına alıcı olarak katılma</li>
+                        </ul>
+                    </div>
+                    <a asp-action="RegisterSeller" class="btn btn-bb-outline w-100 py-2">Satıcı Başvurusu Oluştur</a>
+                </div>
+            </div>
+        </div>
+
+        <p class="small text-center text-muted mt-4 mb-0">
+            Zaten bir hesabınız var mı?
+            <a asp-action="Login" class="text-bb-orange fw-semibold text-decoration-none">Giriş Yapın</a>
+        </p>
     </div>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

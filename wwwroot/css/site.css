@@ -796,3 +796,32 @@ input[type="radio"] {
   justify-content: center;
   font-size: 2.5rem;
 }
+
+/* ==================== ROLE CHOICE CARDS (REGISTRATION) ==================== */
+.role-choice-card {
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  border-radius: 6px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.role-choice-card:hover {
+  border-color: var(--sp-primary);
+  box-shadow: 0 6px 18px rgba(238, 77, 45, 0.1);
+}
+
+.role-choice-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  background: var(--sp-peach);
+  color: var(--sp-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.role-choice-icon-dark {
+  background: #f2f2f2;
+  color: var(--sp-ink);
+}

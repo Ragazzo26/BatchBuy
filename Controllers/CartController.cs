@@ -36,7 +36,12 @@ public class CartController : Controller
     public async Task<IActionResult> Index()
     {
         var biz = await GetCurrentBusinessAsync();
-        if (biz is null) return RedirectToAction("Profile", "Business");
+        if (biz is null)
+        {
+            ViewBag.DiscountService = _discountService;
+            ViewBag.Business = null;
+            return View(new List<CartItem>());
+        }
 
         var items = await _db.CartItems
             .Include(ci => ci.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
@@ -64,7 +69,7 @@ public class CartController : Controller
         var biz = await GetCurrentBusinessAsync();
         if (biz is null)
         {
-            TempData["ErrorMessage"] = "Sepete eklemek için işletme profiliniz olmalıdır.";
+            TempData["ErrorMessage"] = "Rezervasyon veya ödeme yapmadan önce İşletme Bilgilerini Tamamla sayfasından işletme profilinizi oluşturmalısınız.";
             return RedirectToAction("Profile", "Business");
         }
 

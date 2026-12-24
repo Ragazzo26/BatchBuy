@@ -190,4 +190,56 @@ public class SqlServerIntegrationTests
         await db.SaveChangesAsync();
         Assert.True(order2.Id > 0);
     }
+
+    [Fact]
+    public async Task BuyerUser_CanExistWithoutBusinessProfile_AndAttachLater()
+    {
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var buyer = new ApplicationUser
+        {
+            Id = $"buyer-only-{suffix}",
+            UserName = $"buyer_{suffix}@batchbuy.test",
+            NormalizedUserName = $"BUYER_{suffix}@BATCHBUY.TEST",
+            Email = $"buyer_{suffix}@batchbuy.test",
+            NormalizedEmail = $"BUYER_{suffix}@BATCHBUY.TEST",
+            FullName = "Buyer Without Business",
+            IsActive = true
+        };
+        db.Users.Add(buyer);
+        await db.SaveChangesAsync();
+
+        var loadedWithoutProfile = await db.Users
+            .AsNoTracking()
+            .Include(u => u.BusinessProfile)
+            .FirstOrDefaultAsync(u => u.Id == buyer.Id);
+
+        Assert.NotNull(loadedWithoutProfile);
+        Assert.Null(loadedWithoutProfile!.BusinessProfile);
+
+        var biz = new BusinessProfile
+        {
+            UserId = buyer.Id,
+            CompanyName = $"Later Biz {suffix}",
+            BusinessType = "Kafe",
+            ContactPersonName = buyer.FullName,
+            BusinessEmail = buyer.Email,
+            BusinessPhone = "05551112233",
+            MainAddress = "Test Cad. No:10",
+            TaxNumber = "9876543210",
+            VerificationStatus = VerificationStatus.Pending
+        };
+        db.BusinessProfiles.Add(biz);
+        await db.SaveChangesAsync();
+
+        var loadedWithProfile = await db.Users
+            .AsNoTracking()
+            .Include(u => u.BusinessProfile)
+            .FirstOrDefaultAsync(u => u.Id == buyer.Id);
+
+        Assert.NotNull(loadedWithProfile!.BusinessProfile);
+        Assert.Equal(VerificationStatus.Pending, loadedWithProfile.BusinessProfile!.VerificationStatus);
+    }
 }

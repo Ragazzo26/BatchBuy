@@ -1,0 +1,58 @@
+@model BusinessProfile
+@{
+    ViewData["Title"] = "Başvuru Durumu";
+    bool isSeller = (bool)(ViewBag.IsSellerRole ?? false);
+    var latestApp = Model.SellerApplications.OrderByDescending(a => a.CreatedAtUtc).FirstOrDefault();
+}
+
+<div class="row justify-content-center py-2 py-md-4">
+    <div class="col-lg-8">
+        <div class="bb-card p-4">
+            <h1 class="h4 fw-bold mb-1">Satıcı Başvuru Durumunuz</h1>
+            <p class="small text-muted mb-4">
+                <strong>@Model.CompanyName</strong> için işletme doğrulaması ve satıcı başvurusu yönetici tarafından ayrı ayrı değerlendirilir.
+            </p>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="border rounded p-3 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold">1. İşletme Doğrulaması</span>
+                            <span class="badge @Model.VerificationStatus.ToBadgeCssClass()">@Model.VerificationStatus.ToTurkishLabel()</span>
+                        </div>
+                        <p class="small text-muted mb-0">
+                            Onaylandığında diğer tedarikçilerin kampanyalarına alıcı olarak katılabilir ve sipariş verebilirsiniz.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="border rounded p-3 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold">2. Satıcı Başvurusu</span>
+                            @if (isSeller)
+                            {
+                                <span class="badge bg-success">Yetki Aktif</span>
+                            }
+                            else if (latestApp is not null)
+                            {
+                                <span class="badge @latestApp.Status.ToBadgeCssClass()">@latestApp.Status.ToTurkishLabel()</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Başvuru Yok</span>
+                            }
+                        </div>
+                        <p class="small text-muted mb-0">
+                            Her iki onay tamamlandığında ürün ekleyebilir ve kendi toplu alım kampanyalarınızı yayınlayabilirsiniz.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Business" asp-action="Profile" class="btn btn-bb">İşletme Profilim ve Belgeler</a>
+                <a asp-controller="Campaign" asp-action="Index" class="btn btn-bb-outline">Kampanyaları İncele</a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -40,7 +40,11 @@ public class CheckoutController : Controller
     {
         var uid = _userManager.GetUserId(User);
         var biz = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == uid);
-        if (biz is null) return Challenge();
+        if (biz is null)
+        {
+            TempData["ErrorMessage"] = "Ödeme işleminden önce işletme bilgilerinizi tamamlamalısınız.";
+            return RedirectToAction("Profile", "Business");
+        }
 
         var order = await _db.CampaignOrders
             .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
@@ -68,7 +72,11 @@ public class CheckoutController : Controller
 
         var uid = _userManager.GetUserId(User);
         var biz = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == uid);
-        if (biz is null) return Challenge();
+        if (biz is null)
+        {
+            TempData["ErrorMessage"] = "Ödeme işleminden önce işletme bilgilerinizi tamamlamalısınız.";
+            return RedirectToAction("Profile", "Business");
+        }
 
         var result = await _orderPaymentService.SimulatePaymentAsync(orderId, biz.Id, succeed);
         if (result.Success)

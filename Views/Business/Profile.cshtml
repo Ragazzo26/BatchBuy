@@ -1,15 +1,20 @@
 @model BatchBuy.ViewModels.BusinessProfileViewModel
 @{
-    ViewData["Title"] = "İşletme Profilim";
+    bool isNewProfile = (bool)(ViewBag.IsNewProfile ?? false);
+    ViewData["Title"] = isNewProfile ? "İşletme Bilgilerini Tamamla" : "İşletme Profilim";
 }
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
-        <h2 class="bb-section-title mb-0">İşletme Profilim</h2>
-        <p class="small text-muted mb-0">İşletme bilgileri, doğrulama belgeleri, satıcı başvurusu ve teslimat adresleri.</p>
+        <h2 class="bb-section-title mb-0">@(isNewProfile ? "İşletme Bilgilerini Tamamla" : "İşletme Profilim")</h2>
+        <p class="small text-muted mb-0">
+            @(isNewProfile
+                ? "Rezervasyon ve ödeme yapabilmek için işletme bilgilerinizi oluşturup yönetici doğrulamasına gönderin."
+                : "İşletme bilgileri, doğrulama belgeleri, satıcı başvurusu ve teslimat adresleri.")
+        </p>
     </div>
-    <span class="badge fs-6 @Model.VerificationStatus.ToBadgeCssClass()">
-        Doğrulama: @Model.VerificationStatus.ToTurkishLabel()
+    <span class="badge fs-6 @(isNewProfile ? "bg-secondary" : Model.VerificationStatus.ToBadgeCssClass())">
+        @(isNewProfile ? "Profil Eksik" : $"Doğrulama: {Model.VerificationStatus.ToTurkishLabel()}")
     </span>
 </div>
 
@@ -57,12 +62,14 @@
                         <textarea asp-for="MainAddress" class="form-control" rows="2"></textarea>
                     </div>
                     <div class="col-12">
-                        <button type="submit" class="btn btn-bb">Bilgileri Güncelle</button>
+                        <button type="submit" class="btn btn-bb">@(isNewProfile ? "İşletme Profilini Oluştur ve Onaya Gönder" : "Bilgileri Güncelle")</button>
                     </div>
                 </div>
             </form>
         </div>
 
+        @if (!isNewProfile)
+        {
         <div class="bb-card p-4">
             <h5 class="fw-bold mb-3">Teslimat Adreslerim</h5>
             @if (Model.Addresses.Any())
@@ -123,9 +130,23 @@
                 </div>
             </form>
         </div>
+        }
     </div>
 
     <div class="col-lg-5">
+        @if (isNewProfile)
+        {
+            <div class="bb-card p-4">
+                <h5 class="fw-bold mb-2">Sonraki Adımlar</h5>
+                <ol class="small text-muted mb-0 ps-3 d-flex flex-column gap-2">
+                    <li>Soldaki formdan işletme bilgilerinizi kaydedin.</li>
+                    <li>Ardından teslimat adresinizi ve doğrulama belgelerinizi yükleyin.</li>
+                    <li>Yönetici doğrulaması onaylandığında rezervasyon ve ödeme yapabilirsiniz.</li>
+                </ol>
+            </div>
+        }
+        else
+        {
         <div class="bb-card p-4 mb-4">
             <h5 class="fw-bold mb-2">Doğrulama Belgeleri (Özel)</h5>
             <p class="small text-muted">Sadece PDF, JPG veya PNG (en fazla 10 MB). Belgeler yalnızca siz ve yönetici tarafından görüntülenebilir.</p>
@@ -195,5 +216,6 @@
                 }
             }
         </div>
+        }
     </div>
 </div>
