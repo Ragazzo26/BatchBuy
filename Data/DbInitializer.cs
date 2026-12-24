@@ -1,3 +1,4 @@
+using BatchBuy.Enums;
 using BatchBuy.Models;
 using Microsoft.AspNetCore.Identity;
 
@@ -41,8 +42,12 @@ public static class DbInitializer
                 UserName = adminEmail.Trim(),
                 Email = adminEmail.Trim(),
                 FullName = "BatchBuy Admin",
+                FirstName = "BatchBuy",
+                LastName = "Admin",
                 EmailConfirmed = true,
                 IsActive = true,
+                OnboardingStatus = OnboardingStatus.Completed,
+                OnboardingCompletedAtUtc = DateTime.UtcNow,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -55,9 +60,18 @@ public static class DbInitializer
 
             await userManager.AddToRoleAsync(admin, "Admin");
         }
-        else if (!await userManager.IsInRoleAsync(existing, "Admin"))
+        else
         {
-            await userManager.AddToRoleAsync(existing, "Admin");
+            if (!await userManager.IsInRoleAsync(existing, "Admin"))
+            {
+                await userManager.AddToRoleAsync(existing, "Admin");
+            }
+            if (existing.OnboardingStatus != OnboardingStatus.Completed)
+            {
+                existing.OnboardingStatus = OnboardingStatus.Completed;
+                existing.OnboardingCompletedAtUtc ??= DateTime.UtcNow;
+                await userManager.UpdateAsync(existing);
+            }
         }
     }
 }

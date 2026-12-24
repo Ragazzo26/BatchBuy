@@ -10,7 +10,7 @@
         <div class="bb-card p-4">
             <h1 class="h4 fw-bold mb-1">Satıcı Başvuru Durumunuz</h1>
             <p class="small text-muted mb-4">
-                <strong>@Model.CompanyName</strong> için işletme doğrulaması ve satıcı başvurusu yönetici tarafından ayrı ayrı değerlendirilir.
+                <strong>@Model.CompanyName</strong> için işletme doğrulaması ve satıcı başvurusu yönetici tarafından ayrı ayrı incelenir.
             </p>
 
             <div class="row g-3 mb-4">
@@ -21,7 +21,7 @@
                             <span class="badge @Model.VerificationStatus.ToBadgeCssClass()">@Model.VerificationStatus.ToTurkishLabel()</span>
                         </div>
                         <p class="small text-muted mb-0">
-                            Onaylandığında diğer tedarikçilerin kampanyalarına alıcı olarak katılabilir ve sipariş verebilirsiniz.
+                            Onaylandığında diğer tedarikçilerin kampanyalarına alıcı olarak katılabilirsiniz.
                         </p>
                     </div>
                 </div>
@@ -43,14 +43,21 @@
                             }
                         </div>
                         <p class="small text-muted mb-0">
-                            Her iki onay tamamlandığında ürün ekleyebilir ve kendi toplu alım kampanyalarınızı yayınlayabilirsiniz.
+                            Her iki onay tamamlandığında ürün ekleyebilir ve kampanya yayınlayabilirsiniz.
                         </p>
                     </div>
                 </div>
             </div>
 
+            @if (!string.IsNullOrWhiteSpace(Model.IntendedProductGroups))
+            {
+                <div class="small text-muted mb-4">
+                    <strong>Satmak İstediğiniz Ürünler:</strong> @Model.IntendedProductGroups
+                </div>
+            }
+
             <div class="d-flex flex-wrap gap-2">
-                <a asp-controller="Business" asp-action="Profile" class="btn btn-bb">İşletme Profilim ve Belgeler</a>
+                <a asp-controller="Business" asp-action="Profile" asp-route-tab="satis" class="btn btn-bb">Profilim ve Satış Bilgilerim</a>
                 <a asp-controller="Campaign" asp-action="Index" class="btn btn-bb-outline">Kampanyaları İncele</a>
             </div>
         </div>

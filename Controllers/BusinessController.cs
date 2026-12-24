@@ -29,7 +29,7 @@ public class BusinessController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Profile()
+    public async Task<IActionResult> Profile(string tab = "profil")
     {
         var user = await _userManager.GetUserAsync(User);
         if (user is null) return Challenge();
@@ -40,10 +40,19 @@ public class BusinessController : Controller
             .Include(b => b.SellerApplications)
             .FirstOrDefaultAsync(b => b.UserId == user.Id);
 
+        ViewBag.ActiveTab = tab;
+
         if (profile is null)
         {
             var emptyVm = new BusinessProfileViewModel
             {
+                FirstName = user.FirstName ?? string.Empty,
+                LastName = user.LastName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                PhoneNumber = user.PhoneNumber,
+                ProfilePhotoFileName = user.ProfilePhotoFileName,
+                RegistrationIntent = user.RegistrationIntent,
+                OnboardingStatus = user.OnboardingStatus,
                 ContactPersonName = user.FullName,
                 BusinessEmail = user.Email ?? string.Empty,
                 BusinessPhone = user.PhoneNumber ?? string.Empty,
@@ -57,6 +66,13 @@ public class BusinessController : Controller
         var vm = new BusinessProfileViewModel
         {
             Id = profile.Id,
+            FirstName = user.FirstName ?? string.Empty,
+            LastName = user.LastName ?? string.Empty,
+            Email = user.Email ?? string.Empty,
+            PhoneNumber = user.PhoneNumber,
+            ProfilePhotoFileName = user.ProfilePhotoFileName,
+            RegistrationIntent = user.RegistrationIntent,
+            OnboardingStatus = user.OnboardingStatus,
             CompanyName = profile.CompanyName,
             BusinessType = profile.BusinessType,
             ContactPersonName = profile.ContactPersonName,
@@ -64,9 +80,10 @@ public class BusinessController : Controller
             BusinessPhone = profile.BusinessPhone,
             MainAddress = profile.MainAddress,
             TaxNumber = profile.TaxNumber,
+            IntendedProductGroups = profile.IntendedProductGroups,
             VerificationStatus = profile.VerificationStatus,
             VerificationReviewNote = profile.VerificationReviewNote,
-            Addresses = profile.Addresses.Where(a => a.IsActive).OrderByDescending(a => a.IsDefault).ToList(),
+            Addresses = profile.Addresses.Where(a => a.IsActive).OrderByDescending(a => a.IsDefault).ThenByDescending(a => a.CreatedAtUtc).ToList(),
             Documents = profile.VerificationDocuments.OrderByDescending(d => d.UploadedAtUtc).ToList(),
             SellerApplications = profile.SellerApplications.OrderByDescending(s => s.CreatedAtUtc).ToList(),
             IsSellerRole = User.IsInRole("Seller")
@@ -74,6 +91,49 @@ public class BusinessController : Controller
 
         ViewBag.IsNewProfile = false;
         return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePersonalProfile(PersonalProfileViewModel model, IFormFile? profilePhoto)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
+
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = "Lütfen ad ve soyad alanlarını eksiksiz doldurunuz.";
+            return RedirectToAction(nameof(Profile), new { tab = "profil" });
+        }
+
+        if (profilePhoto is not null && profilePhoto.Length > 0)
+        {
+            var saved = await _fileStorage.SaveProfilePhotoAsync(profilePhoto);
+            if (!saved.Success)
+            {
+                TempData["ErrorMessage"] = saved.Error;
+                return RedirectToAction(nameof(Profile), new { tab = "profil" });
+            }
+
+            if (!string.IsNullOrEmpty(user.ProfilePhotoFileName))
+                _fileStorage.DeleteProfilePhoto(user.ProfilePhotoFileName);
+
+            user.ProfilePhotoFileName = saved.StoredFileName;
+        }
+        else if (model.RemoveProfilePhoto && !string.IsNullOrEmpty(user.ProfilePhotoFileName))
+        {
+            _fileStorage.DeleteProfilePhoto(user.ProfilePhotoFileName);
+            user.ProfilePhotoFileName = null;
+        }
+
+        user.FirstName = model.FirstName.Trim();
+        user.LastName = model.LastName.Trim();
+        user.FullName = $"{user.FirstName} {user.LastName}".Trim();
+        user.PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim();
+
+        await _userManager.UpdateAsync(user);
+        TempData["SuccessMessage"] = "Kişisel bilgileriniz güncellendi.";
+        return RedirectToAction(nameof(Profile), new { tab = "profil" });
     }
 
     [HttpPost]
@@ -87,7 +147,7 @@ public class BusinessController : Controller
         if (!ModelState.IsValid)
         {
             TempData["ErrorMessage"] = "Lütfen tüm işletme profili alanlarını geçerli şekilde doldurunuz.";
-            return RedirectToAction(nameof(Profile));
+            return RedirectToAction(nameof(Profile), new { tab = "isletme" });
         }
 
         if (profile is null)
@@ -101,14 +161,15 @@ public class BusinessController : Controller
                 BusinessEmail = model.BusinessEmail.Trim(),
                 BusinessPhone = model.BusinessPhone.Trim(),
                 MainAddress = model.MainAddress.Trim(),
-                TaxNumber = model.TaxNumber.Trim(),
+                TaxNumber = string.IsNullOrWhiteSpace(model.TaxNumber) ? null : model.TaxNumber.Trim(),
+                IntendedProductGroups = string.IsNullOrWhiteSpace(model.IntendedProductGroups) ? null : model.IntendedProductGroups.Trim(),
                 VerificationStatus = VerificationStatus.Pending,
                 CreatedAtUtc = DateTime.UtcNow
             };
             _db.BusinessProfiles.Add(profile);
             await _db.SaveChangesAsync();
             TempData["SuccessMessage"] = "İşletme profiliniz oluşturuldu ve doğrulama için yönetici onayına gönderildi.";
-            return RedirectToAction(nameof(Profile));
+            return RedirectToAction(nameof(Profile), new { tab = "isletme" });
         }
 
         profile.CompanyName = model.CompanyName.Trim();
@@ -117,7 +178,13 @@ public class BusinessController : Controller
         profile.BusinessEmail = model.BusinessEmail.Trim();
         profile.BusinessPhone = model.BusinessPhone.Trim();
         profile.MainAddress = model.MainAddress.Trim();
-        profile.TaxNumber = model.TaxNumber.Trim();
+        profile.TaxNumber = string.IsNullOrWhiteSpace(model.TaxNumber) ? profile.TaxNumber : model.TaxNumber.Trim();
+        if (model.IntendedProductGroups is not null)
+        {
+            profile.IntendedProductGroups = string.IsNullOrWhiteSpace(model.IntendedProductGroups)
+                ? null
+                : model.IntendedProductGroups.Trim();
+        }
         profile.UpdatedAtUtc = DateTime.UtcNow;
 
         if (profile.VerificationStatus is VerificationStatus.Rejected or VerificationStatus.MoreInformationRequired)
@@ -127,7 +194,25 @@ public class BusinessController : Controller
 
         await _db.SaveChangesAsync();
         TempData["SuccessMessage"] = "İşletme profiliniz güncellendi.";
-        return RedirectToAction(nameof(Profile));
+        return RedirectToAction(nameof(Profile), new { tab = "isletme" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSellerProductGroups(string? intendedProductGroups)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
+
+        var profile = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == user.Id);
+        if (profile is null) return RedirectToAction(nameof(Profile), new { tab = "isletme" });
+
+        profile.IntendedProductGroups = string.IsNullOrWhiteSpace(intendedProductGroups) ? null : intendedProductGroups.Trim();
+        profile.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = "Satış ürün gruplarınız güncellendi.";
+        return RedirectToAction(nameof(Profile), new { tab = "satis" });
     }
 
     [HttpPost]
@@ -138,15 +223,20 @@ public class BusinessController : Controller
         if (user is null) return Challenge();
 
         var profile = await _db.BusinessProfiles.Include(b => b.Addresses).FirstOrDefaultAsync(b => b.UserId == user.Id);
-        if (profile is null) return NotFound();
+        if (profile is null)
+        {
+            TempData["ErrorMessage"] = "Adres eklemeden önce işletme bilgilerinizi kaydediniz.";
+            return RedirectToAction(nameof(Profile), new { tab = "isletme" });
+        }
 
         if (!ModelState.IsValid)
         {
-            TempData["ErrorMessage"] = "Lütfen tüm teslimat adresi alanlarını eksiksiz doldurunuz.";
-            return RedirectToAction(nameof(Profile));
+            TempData["ErrorMessage"] = "Lütfen zorunlu teslimat adresi alanlarını doldurunuz.";
+            return RedirectToAction(nameof(Profile), new { tab = "adresler" });
         }
 
-        if (model.IsDefault || !profile.Addresses.Any(a => a.IsActive))
+        var hasActive = profile.Addresses.Any(a => a.IsActive);
+        if (model.IsDefault || !hasActive)
         {
             foreach (var addr in profile.Addresses)
                 addr.IsDefault = false;
@@ -156,18 +246,92 @@ public class BusinessController : Controller
         {
             BusinessProfileId = profile.Id,
             Title = model.Title.Trim(),
+            RecipientName = model.RecipientName?.Trim(),
+            RecipientPhone = model.RecipientPhone?.Trim(),
             City = model.City.Trim(),
             District = model.District.Trim(),
+            Neighborhood = model.Neighborhood?.Trim(),
             StreetLine = model.StreetLine.Trim(),
+            BuildingNumber = model.BuildingNumber?.Trim(),
+            ApartmentOrOfficeNo = model.ApartmentOrOfficeNo?.Trim(),
             PostalCode = model.PostalCode.Trim(),
+            FullAddress = model.FullAddress?.Trim(),
+            Directions = model.Directions?.Trim(),
             NormalizedKey = CurrencyHelper.NormalizeAddressKey(model.City, model.District, model.StreetLine, model.PostalCode),
-            IsDefault = model.IsDefault || !profile.Addresses.Any(a => a.IsActive),
-            IsActive = true
+            IsDefault = model.IsDefault || !hasActive,
+            IsActive = true,
+            CreatedAtUtc = DateTime.UtcNow
         });
         await _db.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Yeni teslimat adresi eklendi.";
-        return RedirectToAction(nameof(Profile));
+        return RedirectToAction(nameof(Profile), new { tab = "adresler" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateAddress(BusinessAddressInputModel model)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
+
+        var profile = await _db.BusinessProfiles.Include(b => b.Addresses).FirstOrDefaultAsync(b => b.UserId == user.Id);
+        if (profile is null || !model.Id.HasValue) return NotFound();
+
+        var address = profile.Addresses.FirstOrDefault(a => a.Id == model.Id.Value && a.IsActive);
+        if (address is null) return NotFound();
+
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = "Lütfen zorunlu adres alanlarını eksiksiz doldurunuz.";
+            return RedirectToAction(nameof(Profile), new { tab = "adresler" });
+        }
+
+        if (model.IsDefault)
+        {
+            foreach (var addr in profile.Addresses)
+                addr.IsDefault = false;
+            address.IsDefault = true;
+        }
+
+        address.Title = model.Title.Trim();
+        address.RecipientName = model.RecipientName?.Trim();
+        address.RecipientPhone = model.RecipientPhone?.Trim();
+        address.City = model.City.Trim();
+        address.District = model.District.Trim();
+        address.Neighborhood = model.Neighborhood?.Trim();
+        address.StreetLine = model.StreetLine.Trim();
+        address.BuildingNumber = model.BuildingNumber?.Trim();
+        address.ApartmentOrOfficeNo = model.ApartmentOrOfficeNo?.Trim();
+        address.PostalCode = model.PostalCode.Trim();
+        address.FullAddress = model.FullAddress?.Trim();
+        address.Directions = model.Directions?.Trim();
+        address.NormalizedKey = CurrencyHelper.NormalizeAddressKey(model.City, model.District, model.StreetLine, model.PostalCode);
+
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Adres güncellendi. Geçmiş siparişlerin teslimat adresi kayıtları korunmuştur.";
+        return RedirectToAction(nameof(Profile), new { tab = "adresler" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetDefaultAddress(int id)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
+
+        var profile = await _db.BusinessProfiles.Include(b => b.Addresses).FirstOrDefaultAsync(b => b.UserId == user.Id);
+        if (profile is null) return NotFound();
+
+        var target = profile.Addresses.FirstOrDefault(a => a.Id == id && a.IsActive);
+        if (target is null) return NotFound();
+
+        foreach (var addr in profile.Addresses)
+            addr.IsDefault = addr.Id == id;
+
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Varsayılan teslimat adresi güncellendi.";
+        return RedirectToAction(nameof(Profile), new { tab = "adresler" });
     }
 
     [HttpPost]
@@ -183,12 +347,26 @@ public class BusinessController : Controller
         var address = await _db.BusinessAddresses.FirstOrDefaultAsync(a => a.Id == id && a.BusinessProfileId == profile.Id && a.IsActive);
         if (address is null) return NotFound();
 
+        var usedInOrder = await _db.CampaignOrders.AnyAsync(o => o.DeliveryAddressId == address.Id);
+        if (usedInOrder)
+        {
+            TempData["ErrorMessage"] = "Bu adres geçmiş bir siparişte kullanıldığı için silinemez. Yeni siparişler için farklı bir varsayılan adres seçebilirsiniz.";
+            return RedirectToAction(nameof(Profile), new { tab = "adresler" });
+        }
+
+        var usedInCart = await _db.CartItems.AnyAsync(c => c.DeliveryAddressId == address.Id);
+        if (usedInCart)
+        {
+            TempData["ErrorMessage"] = "Bu adres sepetinizdeki bir kampanyada seçili olduğu için kaldırılamaz.";
+            return RedirectToAction(nameof(Profile), new { tab = "adresler" });
+        }
+
         address.IsActive = false;
         address.IsDefault = false;
         await _db.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Teslimat adresi pasif duruma alındı.";
-        return RedirectToAction(nameof(Profile));
+        return RedirectToAction(nameof(Profile), new { tab = "adresler" });
     }
 
     [HttpPost]
@@ -205,7 +383,7 @@ public class BusinessController : Controller
         if (!saved.Success)
         {
             TempData["ErrorMessage"] = saved.Error;
-            return RedirectToAction(nameof(Profile));
+            return RedirectToAction(nameof(Profile), new { tab = "isletme" });
         }
 
         _db.VerificationDocuments.Add(new VerificationDocument
@@ -226,7 +404,7 @@ public class BusinessController : Controller
 
         await _db.SaveChangesAsync();
         TempData["SuccessMessage"] = "Doğrulama belgesi güvenli olarak yüklendi.";
-        return RedirectToAction(nameof(Profile));
+        return RedirectToAction(nameof(Profile), new { tab = "isletme" });
     }
 
     [HttpPost]
@@ -239,7 +417,7 @@ public class BusinessController : Controller
         if (User.IsInRole("Seller"))
         {
             TempData["ErrorMessage"] = "Zaten satıcı yetkiniz bulunuyor.";
-            return RedirectToAction(nameof(Profile));
+            return RedirectToAction(nameof(Profile), new { tab = "satis" });
         }
 
         var profile = await _db.BusinessProfiles.Include(b => b.SellerApplications).FirstOrDefaultAsync(b => b.UserId == user.Id);
@@ -248,7 +426,7 @@ public class BusinessController : Controller
         if (profile.SellerApplications.Any(a => a.Status == SellerApplicationStatus.Pending))
         {
             TempData["ErrorMessage"] = "Zaten inceleme bekleyen bir satıcı başvurunuz mevcut.";
-            return RedirectToAction(nameof(Profile));
+            return RedirectToAction(nameof(Profile), new { tab = "satis" });
         }
 
         _db.SellerApplications.Add(new SellerApplication
@@ -261,6 +439,6 @@ public class BusinessController : Controller
         await _db.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Satıcı başvurunuz alındı ve yönetici onayına gönderildi.";
-        return RedirectToAction(nameof(Profile));
+        return RedirectToAction(nameof(Profile), new { tab = "satis" });
     }
 }

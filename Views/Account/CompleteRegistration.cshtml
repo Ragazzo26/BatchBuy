@@ -1,0 +1,283 @@
+@model BatchBuy.ViewModels.CompleteRegistrationViewModel
+@{
+    ViewData["Title"] = "Profilinizi Tamamlayın";
+    var avatarUrl = ImageHelper.GetProfilePhotoUrl(Model.ExistingProfilePhotoFileName);
+    var statusLabel = Model.OnboardingStatus switch
+    {
+        OnboardingStatus.InProgress => "Taslak Kayıtlı",
+        OnboardingStatus.Completed => "Tamamlandı",
+        _ => "Tamamlanması Bekleniyor"
+    };
+}
+
+<div class="row justify-content-center py-2 py-md-3">
+    <div class="col-lg-10">
+        <!-- Simple 3-stage progress indicator -->
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+                <h1 class="h3 fw-bold mb-1">Profilinizi Tamamlayın</h1>
+                <p class="small text-muted mb-0">
+                    @(Model.IsSellerIntent
+                        ? "Satıcı hesabınızı incelemeye göndermek için bilgilerinizi doldurun."
+                        : "Kampanyalara hazırlanmak için işletme ve teslimat bilgilerinizi girin.")
+                </p>
+            </div>
+            <div class="d-flex align-items-center gap-2 small">
+                <span class="badge bg-light text-dark border">@(Model.IsSellerIntent ? "Satıcı" : "Alıcı")</span>
+                <span class="badge bg-warning text-dark">@statusLabel</span>
+            </div>
+        </div>
+
+        <div class="bb-card p-3 mb-4">
+            <div class="row g-2 text-center small">
+                <div class="col-4 text-muted">
+                    <i class="bi bi-check-circle-fill text-success me-1" aria-hidden="true"></i>1. Hesap Türü
+                </div>
+                <div class="col-4 text-muted">
+                    <i class="bi bi-check-circle-fill text-success me-1" aria-hidden="true"></i>2. Hızlı Kayıt
+                </div>
+                <div class="col-4 fw-bold text-bb-orange">
+                    <i class="bi bi-3-circle-fill me-1" aria-hidden="true"></i>3. Profil Tamamlama
+                </div>
+            </div>
+        </div>
+
+        <form asp-action="CompleteRegistration" method="post" enctype="multipart/form-data" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Intent" />
+            <input type="hidden" asp-for="RemoveProfilePhoto" id="removeProfilePhotoFlag" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 mb-3"></div>
+
+            <div class="row g-4">
+                <!-- Left Column: Personal & Business Info -->
+                <div class="col-lg-6 d-flex flex-column gap-4">
+                    <div class="bb-card p-4">
+                        <h2 class="h6 fw-bold text-bb-orange mb-3">1. Kişisel Bilgiler</h2>
+
+                        <!-- Optional Profile Photo -->
+                        <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+                            <div class="bb-avatar-preview flex-shrink-0" id="avatarPreviewBox">
+                                @if (!string.IsNullOrEmpty(avatarUrl))
+                                {
+                                    <img src="@avatarUrl" alt="Profil fotoğrafı" id="avatarPreviewImg" width="68" height="68" />
+                                }
+                                else
+                                {
+                                    <i class="bi bi-person" id="avatarPlaceholderIcon" aria-hidden="true"></i>
+                                    <img src="" alt="Profil fotoğrafı" id="avatarPreviewImg" class="d-none" width="68" height="68" />
+                                }
+                            </div>
+                            <div class="flex-fill">
+                                <label for="profilePhotoInput" class="form-label small fw-semibold mb-1">Profil Fotoğrafı (İsteğe Bağlı)</label>
+                                <input type="file" name="profilePhoto" id="profilePhotoInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" />
+                                <div class="d-flex justify-content-between align-items-center mt-1">
+                                    <span class="form-text m-0">JPG, PNG veya WEBP (maks. 2 MB)</span>
+                                    <button type="button" class="btn btn-link btn-sm text-danger p-0 text-decoration-none @(string.IsNullOrEmpty(avatarUrl) ? "d-none" : "")" id="removePhotoBtn">Kaldır</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label asp-for="FirstName" class="form-label small fw-semibold"></label>
+                                <input asp-for="FirstName" class="form-control" autocomplete="given-name" />
+                                <span asp-validation-for="FirstName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="LastName" class="form-label small fw-semibold"></label>
+                                <input asp-for="LastName" class="form-control" autocomplete="family-name" />
+                                <span asp-validation-for="LastName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="Email" class="form-label small fw-semibold"></label>
+                                <input asp-for="Email" class="form-control bg-light" readonly />
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="PhoneNumber" class="form-label small fw-semibold"></label>
+                                <input asp-for="PhoneNumber" class="form-control" autocomplete="tel" placeholder="05xx xxx xx xx" />
+                                <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bb-card p-4">
+                        <h2 class="h6 fw-bold text-bb-orange mb-3">2. İşletme Bilgileri</h2>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label asp-for="CompanyName" class="form-label small fw-semibold"></label>
+                                <input asp-for="CompanyName" class="form-control" placeholder="Örn: Moda Kahve Evi" />
+                                <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="BusinessType" class="form-label small fw-semibold"></label>
+                                <input asp-for="BusinessType" class="form-control" list="businessTypeSuggestions" placeholder="Seçin veya yazın..." />
+                                <datalist id="businessTypeSuggestions">
+                                    @if (Model.IsSellerIntent)
+                                    {
+                                        <option value="Gıda Toptancısı"></option>
+                                        <option value="Kahve Tedarikçisi"></option>
+                                        <option value="Ambalaj Ürünleri"></option>
+                                        <option value="Üretici"></option>
+                                        <option value="Diğer"></option>
+                                    }
+                                    else
+                                    {
+                                        <option value="Kafe"></option>
+                                        <option value="Restoran"></option>
+                                        <option value="Fırın / Pastane"></option>
+                                        <option value="KOBİ"></option>
+                                        <option value="Market / Büfe"></option>
+                                        <option value="Diğer"></option>
+                                    }
+                                </datalist>
+                                <span asp-validation-for="BusinessType" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="BusinessPhone" class="form-label small fw-semibold"></label>
+                                <input asp-for="BusinessPhone" class="form-control" placeholder="0212 xxx xx xx" />
+                                <span asp-validation-for="BusinessPhone" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="BusinessEmail" class="form-label small fw-semibold"></label>
+                                <input asp-for="BusinessEmail" class="form-control" placeholder="Boş bırakılabilir" />
+                                <span asp-validation-for="BusinessEmail" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (Model.IsSellerIntent)
+                    {
+                        <div class="bb-card p-4">
+                            <h2 class="h6 fw-bold text-bb-orange mb-2">3. Satmak İstediğiniz Ürünler</h2>
+                            <label asp-for="IntendedProductGroups" class="form-label small text-muted mb-2">Tedarik etmeyi planladığınız ürünleri kısaca yazın.</label>
+                            <input asp-for="IntendedProductGroups" class="form-control" placeholder="Örn: Kahve, çay, ambalaj ürünleri..." />
+                            <span asp-validation-for="IntendedProductGroups" class="text-danger small"></span>
+                        </div>
+                    }
+                </div>
+
+                <!-- Right Column: Structured Address -->
+                <div class="col-lg-6">
+                    <div class="bb-card p-4 h-100">
+                        <h2 class="h6 fw-bold text-bb-orange mb-1">@(Model.IsSellerIntent ? "4. İşletme Adresi" : "3. Teslimat Adresi")</h2>
+                        <p class="small text-muted mb-3">
+                            @(Model.IsSellerIntent
+                                ? "Ana işletme veya depo adresinizi girin. Ek adresleri daha sonra profilinizden ekleyebilirsiniz."
+                                : "İlk adresiniz varsayılan teslimat adresi olarak kaydedilir.")
+                        </p>
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label asp-for="AddressTitle" class="form-label small fw-semibold"></label>
+                                <input asp-for="AddressTitle" class="form-control" placeholder="Örn: Merkez Şube, Mağaza, Depo" />
+                                <span asp-validation-for="AddressTitle" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="RecipientName" class="form-label small fw-semibold"></label>
+                                <input asp-for="RecipientName" class="form-control" />
+                                <span asp-validation-for="RecipientName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="RecipientPhone" class="form-label small fw-semibold"></label>
+                                <input asp-for="RecipientPhone" class="form-control" placeholder="05xx xxx xx xx" />
+                                <span asp-validation-for="RecipientPhone" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="City" class="form-label small fw-semibold"></label>
+                                <input asp-for="City" class="form-control" placeholder="Örn: İstanbul" />
+                                <span asp-validation-for="City" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label asp-for="District" class="form-label small fw-semibold"></label>
+                                <input asp-for="District" class="form-control" placeholder="Örn: Kadıköy" />
+                                <span asp-validation-for="District" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="Neighborhood" class="form-label small fw-semibold"></label>
+                                <input asp-for="Neighborhood" class="form-control" placeholder="Örn: Caferağa Mah." />
+                                <span asp-validation-for="Neighborhood" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="StreetLine" class="form-label small fw-semibold"></label>
+                                <input asp-for="StreetLine" class="form-control" placeholder="Örn: Moda Caddesi" />
+                                <span asp-validation-for="StreetLine" class="text-danger small"></span>
+                            </div>
+                            <div class="col-4">
+                                <label asp-for="BuildingNumber" class="form-label small fw-semibold"></label>
+                                <input asp-for="BuildingNumber" class="form-control" placeholder="12A" />
+                                <span asp-validation-for="BuildingNumber" class="text-danger small"></span>
+                            </div>
+                            <div class="col-4">
+                                <label asp-for="ApartmentOrOfficeNo" class="form-label small fw-semibold">Daire / No</label>
+                                <input asp-for="ApartmentOrOfficeNo" class="form-control" placeholder="Kat 2" />
+                            </div>
+                            <div class="col-4">
+                                <label asp-for="PostalCode" class="form-label small fw-semibold"></label>
+                                <input asp-for="PostalCode" class="form-control" placeholder="34710" />
+                                <span asp-validation-for="PostalCode" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="FullAddress" class="form-label small fw-semibold"></label>
+                                <textarea asp-for="FullAddress" class="form-control" rows="2" placeholder="Blok, site adı, giriş kapısı gibi ek teslimat bilgileri"></textarea>
+                                <div class="form-text">Mahalle, cadde, bina ve posta kodunu tekrar yazmanıza gerek yoktur.</div>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="Directions" class="form-label small fw-semibold"></label>
+                                <input asp-for="Directions" class="form-control" placeholder="Örn: Köşedeki fırının yanı" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bb-card p-3 mt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="submit" name="submitAction" value="draft" class="btn btn-outline-secondary" formnovalidate>
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>Taslak Olarak Kaydet
+                </button>
+                <button type="submit" name="submitAction" value="complete" class="btn btn-bb px-4">
+                    @(Model.IsSellerIntent ? "Kaydet ve Başvuruyu Gönder" : "Kaydet ve Tamamla")
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var fileInput = document.getElementById('profilePhotoInput');
+            var previewImg = document.getElementById('avatarPreviewImg');
+            var placeholderIcon = document.getElementById('avatarPlaceholderIcon');
+            var removeBtn = document.getElementById('removePhotoBtn');
+            var removeFlag = document.getElementById('removeProfilePhotoFlag');
+
+            if (fileInput) {
+                fileInput.addEventListener('change', function () {
+                    var file = fileInput.files && fileInput.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function (e) {
+                        previewImg.src = e.target.result;
+                        previewImg.classList.remove('d-none');
+                        if (placeholderIcon) placeholderIcon.classList.add('d-none');
+                        if (removeBtn) removeBtn.classList.remove('d-none');
+                        if (removeFlag) removeFlag.value = 'false';
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            if (removeBtn) {
+                removeBtn.addEventListener('click', function () {
+                    if (fileInput) fileInput.value = '';
+                    previewImg.src = '';
+                    previewImg.classList.add('d-none');
+                    if (placeholderIcon) placeholderIcon.classList.remove('d-none');
+                    removeBtn.classList.add('d-none');
+                    if (removeFlag) removeFlag.value = 'true';
+                });
+            }
+        })();
+    </script>
+}

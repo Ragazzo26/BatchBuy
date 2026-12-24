@@ -2,12 +2,12 @@
     ViewData["Title"] = "Kayıt Ol";
 }
 
-<div class="row justify-content-center py-2 py-md-4">
-    <div class="col-lg-9">
+<div class="row justify-content-center py-3 py-md-4">
+    <div class="col-lg-8">
         <div class="text-center mb-4">
             <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:44px;width:auto;object-fit:contain;" class="mb-3" width="132" height="44" />
             <h1 class="h3 fw-bold mb-2">BatchBuy'e nasıl katılmak istiyorsunuz?</h1>
-            <p class="text-muted mb-0">İhtiyacınıza uygun hesap türünü seçerek kayıt işleminize devam edebilirsiniz.</p>
+            <p class="small text-muted mb-0">Hesabınızı birkaç adımda oluşturun.</p>
         </div>
 
         <div class="row g-4 align-items-stretch">
@@ -18,16 +18,11 @@
                             <i class="bi bi-bag-check" aria-hidden="true"></i>
                         </div>
                         <h2 class="h4 fw-bold mb-2">Alıcı</h2>
-                        <p class="text-muted mb-3">
-                            İşletmeniz için toplu alım kampanyalarına katılın ve avantajlı fiyatlardan yararlanın.
+                        <p class="text-muted small mb-4">
+                            Toplu alım kampanyalarına katılarak işletmeniz için avantajlı fiyatlarla ürün alın.
                         </p>
-                        <ul class="list-unstyled small text-muted d-flex flex-column gap-2 mb-4">
-                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Yalnızca temel hesap bilgileriyle hızlı kayıt</li>
-                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Kampanyaları ve tedarikçileri hemen inceleme</li>
-                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>İşletme doğrulamasını sipariş öncesinde tamamlama</li>
-                        </ul>
                     </div>
-                    <a asp-action="RegisterBuyer" class="btn btn-bb w-100 py-2">Alıcı Olarak Kayıt Ol</a>
+                    <a asp-action="RegisterBuyer" class="btn btn-bb w-100 py-2">Alıcı Olarak Devam Et</a>
                 </div>
             </div>
 
@@ -38,22 +33,17 @@
                             <i class="bi bi-shop" aria-hidden="true"></i>
                         </div>
                         <h2 class="h4 fw-bold mb-2">Satıcı</h2>
-                        <p class="text-muted mb-3">
-                            Ürünlerinizi işletmelere sunun, kampanyalar oluşturun ve yeni müşterilere ulaşın.
+                        <p class="text-muted small mb-4">
+                            Ürünlerinizi işletmelere sunun ve toplu alım kampanyaları oluşturun.
                         </p>
-                        <ul class="list-unstyled small text-muted d-flex flex-column gap-2 mb-4">
-                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>İşletme profili ve satıcı başvurusu tek adımda</li>
-                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Yönetici onayı sonrası ürün ve kampanya yayınlama</li>
-                            <li><i class="bi bi-check2 text-bb-orange me-2" aria-hidden="true"></i>Diğer tedarikçilerin kampanyalarına alıcı olarak katılma</li>
-                        </ul>
                     </div>
-                    <a asp-action="RegisterSeller" class="btn btn-bb-outline w-100 py-2">Satıcı Başvurusu Oluştur</a>
+                    <a asp-action="RegisterSeller" class="btn btn-bb-outline w-100 py-2">Satıcı Olarak Devam Et</a>
                 </div>
             </div>
         </div>
 
         <p class="small text-center text-muted mt-4 mb-0">
-            Zaten bir hesabınız var mı?
+            Zaten hesabınız var mı?
             <a asp-action="Login" class="text-bb-orange fw-semibold text-decoration-none">Giriş Yapın</a>
         </p>
     </div>

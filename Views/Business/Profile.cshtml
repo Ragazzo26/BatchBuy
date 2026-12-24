@@ -1,17 +1,16 @@
 @model BatchBuy.ViewModels.BusinessProfileViewModel
 @{
     bool isNewProfile = (bool)(ViewBag.IsNewProfile ?? false);
-    ViewData["Title"] = isNewProfile ? "İşletme Bilgilerini Tamamla" : "İşletme Profilim";
+    string activeTab = (ViewBag.ActiveTab as string) ?? "profil";
+    bool showSellerTab = Model.IsSellerRole || string.Equals(Model.RegistrationIntent, "Seller", StringComparison.OrdinalIgnoreCase) || Model.SellerApplications.Any();
+    var avatarUrl = ImageHelper.GetProfilePhotoUrl(Model.ProfilePhotoFileName);
+    ViewData["Title"] = isNewProfile ? "İşletme Bilgilerini Tamamla" : "Profilim ve İşletme Bilgilerim";
 }
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
-        <h2 class="bb-section-title mb-0">@(isNewProfile ? "İşletme Bilgilerini Tamamla" : "İşletme Profilim")</h2>
-        <p class="small text-muted mb-0">
-            @(isNewProfile
-                ? "Rezervasyon ve ödeme yapabilmek için işletme bilgilerinizi oluşturup yönetici doğrulamasına gönderin."
-                : "İşletme bilgileri, doğrulama belgeleri, satıcı başvurusu ve teslimat adresleri.")
-        </p>
+        <h1 class="h3 bb-section-title mb-0">@(isNewProfile ? "İşletme Bilgilerini Tamamla" : "Profil ve İşletme Yönetimi")</h1>
+        <p class="small text-muted mb-0">Kişisel bilgileriniz, işletme profiliniz ve teslimat adresleriniz.</p>
     </div>
     <span class="badge fs-6 @(isNewProfile ? "bg-secondary" : Model.VerificationStatus.ToBadgeCssClass())">
         @(isNewProfile ? "Profil Eksik" : $"Doğrulama: {Model.VerificationStatus.ToTurkishLabel()}")
@@ -25,197 +24,464 @@
     </div>
 }
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        <div class="bb-card p-4 mb-4">
-            <h5 class="fw-bold mb-3">Temel İşletme Bilgileri</h5>
-            <form asp-action="UpdateProfile" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="Id" />
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="CompanyName" class="form-label"></label>
-                        <input asp-for="CompanyName" class="form-control" />
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="BusinessType" class="form-label"></label>
-                        <input asp-for="BusinessType" class="form-control" />
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="ContactPersonName" class="form-label"></label>
-                        <input asp-for="ContactPersonName" class="form-control" />
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="TaxNumber" class="form-label"></label>
-                        <input asp-for="TaxNumber" class="form-control" />
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="BusinessEmail" class="form-label"></label>
-                        <input asp-for="BusinessEmail" class="form-control" />
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="BusinessPhone" class="form-label"></label>
-                        <input asp-for="BusinessPhone" class="form-control" />
-                    </div>
-                    <div class="col-12">
-                        <label asp-for="MainAddress" class="form-label"></label>
-                        <textarea asp-for="MainAddress" class="form-control" rows="2"></textarea>
-                    </div>
-                    <div class="col-12">
-                        <button type="submit" class="btn btn-bb">@(isNewProfile ? "İşletme Profilini Oluştur ve Onaya Gönder" : "Bilgileri Güncelle")</button>
-                    </div>
-                </div>
-            </form>
-        </div>
+<!-- Clean Navigation Tabs -->
+<ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+        <a class="nav-link @(activeTab == "profil" ? "active fw-semibold" : "text-dark")" asp-action="Profile" asp-route-tab="profil">
+            <i class="bi bi-person me-1" aria-hidden="true"></i>Profilim
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link @(activeTab == "isletme" ? "active fw-semibold" : "text-dark")" asp-action="Profile" asp-route-tab="isletme">
+            <i class="bi bi-building me-1" aria-hidden="true"></i>İşletme Bilgilerim
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link @(activeTab == "adresler" ? "active fw-semibold" : "text-dark")" asp-action="Profile" asp-route-tab="adresler">
+            <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Adreslerim
+        </a>
+    </li>
+    @if (showSellerTab)
+    {
+        <li class="nav-item" role="presentation">
+            <a class="nav-link @(activeTab == "satis" ? "active fw-semibold" : "text-dark")" asp-action="Profile" asp-route-tab="satis">
+                <i class="bi bi-shop me-1" aria-hidden="true"></i>Satış Bilgilerim
+            </a>
+        </li>
+    }
+</ul>
 
+@if (activeTab == "profil")
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="bb-card p-4">
+                <h2 class="h5 fw-bold mb-3">Kişisel Bilgilerim</h2>
+                <form asp-action="UpdatePersonalProfile" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RemoveProfilePhoto" id="profileRemoveFlag" value="false" />
+
+                    <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                        <div class="bb-avatar-preview flex-shrink-0">
+                            @if (!string.IsNullOrEmpty(avatarUrl))
+                            {
+                                <img src="@avatarUrl" alt="Profil fotoğrafı" id="profileAvatarImg" width="68" height="68" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-person" id="profileAvatarPlaceholder" aria-hidden="true"></i>
+                                <img src="" alt="Profil fotoğrafı" id="profileAvatarImg" class="d-none" width="68" height="68" />
+                            }
+                        </div>
+                        <div class="flex-fill">
+                            <label for="profileAvatarInput" class="form-label small fw-semibold mb-1">Profil Fotoğrafı (İsteğe Bağlı)</label>
+                            <input type="file" name="profilePhoto" id="profileAvatarInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" />
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <span class="form-text m-0">JPG, PNG veya WEBP (maks. 2 MB)</span>
+                                <button type="button" class="btn btn-link btn-sm text-danger p-0 text-decoration-none @(string.IsNullOrEmpty(avatarUrl) ? "d-none" : "")" id="profileRemoveBtn">Kaldır</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label for="firstName" class="form-label small fw-semibold">Ad</label>
+                            <input id="firstName" name="FirstName" value="@Model.FirstName" class="form-control" required />
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="lastName" class="form-label small fw-semibold">Soyad</label>
+                            <input id="lastName" name="LastName" value="@Model.LastName" class="form-control" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">E-posta</label>
+                            <input value="@Model.Email" class="form-control bg-light" readonly />
+                        </div>
+                        <div class="col-12">
+                            <label for="phoneNumber" class="form-label small fw-semibold">Telefon Numarası</label>
+                            <input id="phoneNumber" name="PhoneNumber" value="@Model.PhoneNumber" class="form-control" placeholder="05xx xxx xx xx" />
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-bb">Değişiklikleri Kaydet</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+else if (activeTab == "isletme")
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="bb-card p-4">
+                <h2 class="h5 fw-bold mb-3">@(isNewProfile ? "İşletme Bilgilerini Tamamla" : "İşletme Bilgilerim")</h2>
+                <form asp-action="UpdateProfile" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="CompanyName" class="form-label small fw-semibold"></label>
+                            <input asp-for="CompanyName" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="BusinessType" class="form-label small fw-semibold"></label>
+                            <input asp-for="BusinessType" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ContactPersonName" class="form-label small fw-semibold"></label>
+                            <input asp-for="ContactPersonName" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="BusinessPhone" class="form-label small fw-semibold"></label>
+                            <input asp-for="BusinessPhone" class="form-control" required />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="BusinessEmail" class="form-label small fw-semibold"></label>
+                            <input asp-for="BusinessEmail" class="form-control" required />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="MainAddress" class="form-label small fw-semibold"></label>
+                            <textarea asp-for="MainAddress" class="form-control" rows="2" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-bb">@(isNewProfile ? "İşletme Profilini Oluştur" : "Bilgileri Güncelle")</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
         @if (!isNewProfile)
         {
-        <div class="bb-card p-4">
-            <h5 class="fw-bold mb-3">Teslimat Adreslerim</h5>
-            @if (Model.Addresses.Any())
-            {
-                <div class="list-group mb-3">
-                    @foreach (var addr in Model.Addresses)
-                    {
-                        <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
-                            <div>
-                                <div class="fw-semibold">
-                                    @addr.Title
-                                    @if (addr.IsDefault)
-                                    {
-                                        <span class="badge bg-success ms-1">Varsayılan</span>
-                                    }
-                                </div>
-                                <div class="small text-muted">@addr.StreetLine, @addr.District / @addr.City (@addr.PostalCode)</div>
-                            </div>
-                            <form asp-action="DeleteAddress" asp-route-id="@addr.Id" method="post" data-confirm="Bu teslimat adresini kaldırmak istiyor musunuz?">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-                            </form>
+            <div class="col-lg-5">
+                <div class="bb-card p-4">
+                    <h2 class="h6 fw-bold mb-2">Ek Doğrulama Belgeleri (İsteğe Bağlı)</h2>
+                    <p class="small text-muted">Yalnızca yönetici ek bilgi talep ederse yüklemeniz gerekir (PDF, JPG, PNG, maks. 10 MB).</p>
+                    <form asp-action="UploadVerificationDocument" method="post" enctype="multipart/form-data" class="mb-3">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-2">
+                            <input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required />
                         </div>
+                        <div class="mb-2">
+                            <input type="text" name="description" class="form-control form-control-sm" placeholder="Belge açıklaması" />
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-bb-outline w-100"><i class="bi bi-upload me-1" aria-hidden="true"></i>Belge Yükle</button>
+                    </form>
+                    @if (Model.Documents.Any())
+                    {
+                        <ul class="list-group list-group-flush small">
+                            @foreach (var doc in Model.Documents)
+                            {
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span class="text-truncate me-2">@doc.OriginalFileName</span>
+                                    <a asp-controller="File" asp-action="VerificationDocument" asp-route-id="@doc.Id" class="btn btn-sm btn-outline-secondary py-0">İndir</a>
+                                </li>
+                            }
+                        </ul>
                     }
                 </div>
-            }
-            else
-            {
-                <p class="small text-muted">Henüz kayıtlı teslimat adresiniz bulunmuyor.</p>
-            }
-
-            <h6 class="fw-bold mt-3 mb-2">Yeni Adres Ekle</h6>
-            <form asp-action="AddAddress" method="post">
-                @Html.AntiForgeryToken()
-                <div class="row g-2">
-                    <div class="col-md-6">
-                        <input name="Title" class="form-control form-control-sm" placeholder="Başlık (Örn: Merkez Depo)" required />
-                    </div>
-                    <div class="col-md-3">
-                        <input name="City" class="form-control form-control-sm" placeholder="İl" required />
-                    </div>
-                    <div class="col-md-3">
-                        <input name="District" class="form-control form-control-sm" placeholder="İlçe" required />
-                    </div>
-                    <div class="col-md-8">
-                        <input name="StreetLine" class="form-control form-control-sm" placeholder="Cadde, sokak, bina no" required />
-                    </div>
-                    <div class="col-md-4">
-                        <input name="PostalCode" class="form-control form-control-sm" placeholder="Posta Kodu" required />
-                    </div>
-                    <div class="col-12 d-flex justify-content-between align-items-center mt-2">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="IsDefault" value="true" id="addrDefault" />
-                            <label class="form-check-label small" for="addrDefault">Varsayılan adres yap</label>
-                        </div>
-                        <button type="submit" class="btn btn-sm btn-bb-outline"><i class="bi bi-plus-lg me-1"></i>Adres Ekle</button>
-                    </div>
-                </div>
-            </form>
-        </div>
-        }
-    </div>
-
-    <div class="col-lg-5">
-        @if (isNewProfile)
-        {
-            <div class="bb-card p-4">
-                <h5 class="fw-bold mb-2">Sonraki Adımlar</h5>
-                <ol class="small text-muted mb-0 ps-3 d-flex flex-column gap-2">
-                    <li>Soldaki formdan işletme bilgilerinizi kaydedin.</li>
-                    <li>Ardından teslimat adresinizi ve doğrulama belgelerinizi yükleyin.</li>
-                    <li>Yönetici doğrulaması onaylandığında rezervasyon ve ödeme yapabilirsiniz.</li>
-                </ol>
             </div>
         }
-        else
-        {
-        <div class="bb-card p-4 mb-4">
-            <h5 class="fw-bold mb-2">Doğrulama Belgeleri (Özel)</h5>
-            <p class="small text-muted">Sadece PDF, JPG veya PNG (en fazla 10 MB). Belgeler yalnızca siz ve yönetici tarafından görüntülenebilir.</p>
-            <form asp-action="UploadVerificationDocument" method="post" enctype="multipart/form-data" class="mb-3">
-                @Html.AntiForgeryToken()
-                <div class="mb-2">
-                    <input type="file" name="file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required />
-                </div>
-                <div class="mb-2">
-                    <input type="text" name="description" class="form-control form-control-sm" placeholder="Belge açıklaması (Örn: Vergi levhası örneği)" />
-                </div>
-                <button type="submit" class="btn btn-sm btn-bb w-100"><i class="bi bi-upload me-1"></i>Belge Yükle</button>
-            </form>
-            @if (Model.Documents.Any())
-            {
-                <ul class="list-group list-group-flush small">
-                    @foreach (var doc in Model.Documents)
-                    {
-                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                            <span class="text-truncate me-2">@doc.OriginalFileName</span>
-                            <a asp-controller="File" asp-action="VerificationDocument" asp-route-id="@doc.Id" class="btn btn-sm btn-outline-secondary py-0">İndir</a>
-                        </li>
-                    }
-                </ul>
-            }
-            else
-            {
-                <div class="small text-muted">Yüklenmiş belge yok.</div>
-            }
-        </div>
-
-        <div class="bb-card p-4">
-            <h5 class="fw-bold mb-2">Satıcı Başvurusu</h5>
-            @if (Model.IsSellerRole)
-            {
-                <div class="alert alert-success small mb-0">
-                    <i class="bi bi-check-circle me-1"></i>Satıcı yetkiniz aktif. Ürün ve kampanya yönetimi için <a asp-controller="Seller" asp-action="Index" class="fw-semibold">Satıcı Paneline</a> gidebilirsiniz.
-                </div>
-            }
-            else
-            {
-                @if (!Model.SellerApplications.Any(a => a.Status == SellerApplicationStatus.Pending))
-                {
-                    <form asp-action="ApplyForSeller" method="post" class="mb-3">
-                        @Html.AntiForgeryToken()
-                        <textarea name="applicationNote" class="form-control form-control-sm mb-2" rows="2" placeholder="Satıcı başvurusu notunuz..."></textarea>
-                        <button type="submit" class="btn btn-sm btn-bb-outline w-100">Satıcı Olmak İçin Başvur</button>
-                    </form>
-                }
-                @if (Model.SellerApplications.Any())
-                {
-                    <ul class="list-group list-group-flush small">
-                        @foreach (var app in Model.SellerApplications)
-                        {
-                            <li class="list-group-item px-0">
-                                <div class="d-flex justify-content-between">
-                                    <span class="fw-semibold">@TurkeyTimeHelper.FormatIstanbulDate(app.CreatedAtUtc)</span>
-                                    <span class="badge @app.Status.ToBadgeCssClass()">@app.Status.ToTurkishLabel()</span>
-                                </div>
-                                @if (!string.IsNullOrEmpty(app.ReviewNote))
-                                {
-                                    <div class="text-muted mt-1">@app.ReviewNote</div>
-                                }
-                            </li>
-                        }
-                    </ul>
-                }
-            }
-        </div>
-        }
     </div>
-</div>
+}
+else if (activeTab == "adresler")
+{
+    @if (isNewProfile)
+    {
+        <div class="alert alert-warning small">
+            Teslimat adresi eklemek için önce <a asp-action="Profile" asp-route-tab="isletme" class="fw-semibold">İşletme Bilgilerim</a> sekmesinden işletme profilinizi oluşturun.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="bb-card p-4">
+                    <h2 class="h5 fw-bold mb-3">Kayıtlı Adreslerim</h2>
+                    @if (!Model.Addresses.Any())
+                    {
+                        <div class="small text-muted">Henüz kayıtlı adresiniz bulunmuyor.</div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-3">
+                            @foreach (var addr in Model.Addresses)
+                            {
+                                <div class="border rounded p-3 small">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <div>
+                                            <strong>@addr.Title</strong>
+                                            @if (addr.IsDefault)
+                                            {
+                                                <span class="badge bg-success ms-1">Varsayılan</span>
+                                            }
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            @if (!addr.IsDefault)
+                                            {
+                                                <form asp-action="SetDefaultAddress" asp-route-id="@addr.Id" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary py-0">Varsayılan Yap</button>
+                                                </form>
+                                            }
+                                            <button type="button" class="btn btn-sm btn-outline-primary py-0 js-edit-addr"
+                                                    data-id="@addr.Id"
+                                                    data-title="@addr.Title"
+                                                    data-recipient="@addr.RecipientName"
+                                                    data-phone="@addr.RecipientPhone"
+                                                    data-city="@addr.City"
+                                                    data-district="@addr.District"
+                                                    data-neighborhood="@addr.Neighborhood"
+                                                    data-street="@addr.StreetLine"
+                                                    data-building="@addr.BuildingNumber"
+                                                    data-apt="@addr.ApartmentOrOfficeNo"
+                                                    data-postal="@addr.PostalCode"
+                                                    data-full="@addr.FullAddress"
+                                                    data-directions="@addr.Directions"
+                                                    data-default="@addr.IsDefault.ToString().ToLowerInvariant()">
+                                                Düzenle
+                                            </button>
+                                            <form asp-action="DeleteAddress" asp-route-id="@addr.Id" method="post" data-confirm="Bu teslimat adresini kaldırmak istiyor musunuz?">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger py-0" aria-label="Adresi sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(addr.RecipientName) || !string.IsNullOrWhiteSpace(addr.RecipientPhone))
+                                    {
+                                        <div class="text-muted">@addr.RecipientName @addr.RecipientPhone</div>
+                                    }
+                                    <div>
+                                        @if (!string.IsNullOrWhiteSpace(addr.Neighborhood)) { @addr.Neighborhood<text>, </text> }
+                                        @addr.StreetLine
+                                        @if (!string.IsNullOrWhiteSpace(addr.BuildingNumber)) { <text> No:@addr.BuildingNumber</text> }
+                                        @if (!string.IsNullOrWhiteSpace(addr.ApartmentOrOfficeNo)) { <text> Daire:@addr.ApartmentOrOfficeNo</text> }
+                                    </div>
+                                    <div class="text-muted">@addr.District / @addr.City (@addr.PostalCode)</div>
+                                    @if (!string.IsNullOrWhiteSpace(addr.FullAddress))
+                                    {
+                                        <div class="text-muted">@addr.FullAddress</div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(addr.Directions))
+                                    {
+                                        <div class="text-muted">Tarif: @addr.Directions</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="bb-card p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0" id="addrFormHeading">Yeni Adres Ekle</h2>
+                        <button type="button" class="btn btn-sm btn-link text-muted d-none" id="cancelEditAddrBtn">İptal</button>
+                    </div>
+                    <form asp-action="AddAddress" method="post" id="addressForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Id" id="addrId" />
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Adres Başlığı</label>
+                                <input name="Title" id="addrTitle" class="form-control form-control-sm" placeholder="Örn: Merkez Şube, Depo" required />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1">Teslim Alacak Kişi</label>
+                                <input name="RecipientName" id="addrRecipient" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1">Telefon</label>
+                                <input name="RecipientPhone" id="addrPhone" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1">İl</label>
+                                <input name="City" id="addrCity" class="form-control form-control-sm" required />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1">İlçe</label>
+                                <input name="District" id="addrDistrict" class="form-control form-control-sm" required />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Mahalle</label>
+                                <input name="Neighborhood" id="addrNeighborhood" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Cadde / Sokak</label>
+                                <input name="StreetLine" id="addrStreet" class="form-control form-control-sm" required />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold mb-1">Bina No</label>
+                                <input name="BuildingNumber" id="addrBuilding" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold mb-1">Daire / No</label>
+                                <input name="ApartmentOrOfficeNo" id="addrApt" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold mb-1">Posta Kodu</label>
+                                <input name="PostalCode" id="addrPostal" class="form-control form-control-sm" required />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Ek Adres Detayları (İsteğe Bağlı)</label>
+                                <input name="FullAddress" id="addrFull" class="form-control form-control-sm" placeholder="Blok, site adı, giriş kapısı gibi ek bilgiler" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Adres Tarifi (İsteğe Bağlı)</label>
+                                <input name="Directions" id="addrDirections" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="IsDefault" value="true" id="addrDefault" />
+                                    <label class="form-check-label small" for="addrDefault">Varsayılan adres yap</label>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-bb" id="addrSubmitBtn">Adres Ekle</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}
+else if (activeTab == "satis" && showSellerTab)
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="bb-card p-4 mb-4">
+                <h2 class="h5 fw-bold mb-2">Satmak İstediğiniz Ürünler</h2>
+                <p class="small text-muted mb-3">Tedarik ettiğiniz ürün gruplarını serbestçe güncelleyebilirsiniz.</p>
+                <form asp-action="UpdateSellerProductGroups" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <input type="text" name="intendedProductGroups" value="@Model.IntendedProductGroups" class="form-control" placeholder="Örn: Kahve, çay, ambalaj ürünleri..." />
+                    </div>
+                    <button type="submit" class="btn btn-bb">Güncelle</button>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="bb-card p-4">
+                <h2 class="h5 fw-bold mb-2">Satıcı Yetkisi ve Başvurular</h2>
+                @if (Model.IsSellerRole)
+                {
+                    <div class="alert alert-success small mb-0">
+                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Satıcı yetkiniz aktif. <a asp-controller="Seller" asp-action="Index" class="fw-semibold">Satıcı Paneline</a> gidebilirsiniz.
+                    </div>
+                }
+                else
+                {
+                    @if (!Model.SellerApplications.Any(a => a.Status == SellerApplicationStatus.Pending))
+                    {
+                        <form asp-action="ApplyForSeller" method="post" class="mb-3">
+                            @Html.AntiForgeryToken()
+                            <textarea name="applicationNote" class="form-control form-control-sm mb-2" rows="2" placeholder="Başvuru notu..."></textarea>
+                            <button type="submit" class="btn btn-sm btn-bb-outline w-100">Satıcı Olmak İçin Başvur</button>
+                        </form>
+                    }
+                    @if (Model.SellerApplications.Any())
+                    {
+                        <ul class="list-group list-group-flush small">
+                            @foreach (var app in Model.SellerApplications)
+                            {
+                                <li class="list-group-item px-0">
+                                    <div class="d-flex justify-content-between">
+                                        <span class="fw-semibold">@TurkeyTimeHelper.FormatIstanbulDate(app.CreatedAtUtc)</span>
+                                        <span class="badge @app.Status.ToBadgeCssClass()">@app.Status.ToTurkishLabel()</span>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(app.ReviewNote))
+                                    {
+                                        <div class="text-muted mt-1">@app.ReviewNote</div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var pInput = document.getElementById('profileAvatarInput');
+            var pImg = document.getElementById('profileAvatarImg');
+            var pIcon = document.getElementById('profileAvatarPlaceholder');
+            var pRemove = document.getElementById('profileRemoveBtn');
+            var pFlag = document.getElementById('profileRemoveFlag');
+
+            if (pInput) {
+                pInput.addEventListener('change', function () {
+                    var file = pInput.files && pInput.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function (e) {
+                        pImg.src = e.target.result;
+                        pImg.classList.remove('d-none');
+                        if (pIcon) pIcon.classList.add('d-none');
+                        if (pRemove) pRemove.classList.remove('d-none');
+                        if (pFlag) pFlag.value = 'false';
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+            if (pRemove) {
+                pRemove.addEventListener('click', function () {
+                    if (pInput) pInput.value = '';
+                    pImg.src = '';
+                    pImg.classList.add('d-none');
+                    if (pIcon) pIcon.classList.remove('d-none');
+                    pRemove.classList.add('d-none');
+                    if (pFlag) pFlag.value = 'true';
+                });
+            }
+
+            // Address edit mode toggle
+            var form = document.getElementById('addressForm');
+            var heading = document.getElementById('addrFormHeading');
+            var submitBtn = document.getElementById('addrSubmitBtn');
+            var cancelBtn = document.getElementById('cancelEditAddrBtn');
+            var addAction = form ? form.getAttribute('action') : '';
+            var updateAction = addAction ? addAction.replace('AddAddress', 'UpdateAddress') : '';
+
+            document.querySelectorAll('.js-edit-addr').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    if (!form) return;
+                    form.setAttribute('action', updateAction);
+                    heading.textContent = 'Adresi Düzenle';
+                    submitBtn.textContent = 'Değişiklikleri Kaydet';
+                    cancelBtn.classList.remove('d-none');
+
+                    document.getElementById('addrId').value = btn.dataset.id || '';
+                    document.getElementById('addrTitle').value = btn.dataset.title || '';
+                    document.getElementById('addrRecipient').value = btn.dataset.recipient || '';
+                    document.getElementById('addrPhone').value = btn.dataset.phone || '';
+                    document.getElementById('addrCity').value = btn.dataset.city || '';
+                    document.getElementById('addrDistrict').value = btn.dataset.district || '';
+                    document.getElementById('addrNeighborhood').value = btn.dataset.neighborhood || '';
+                    document.getElementById('addrStreet').value = btn.dataset.street || '';
+                    document.getElementById('addrBuilding').value = btn.dataset.building || '';
+                    document.getElementById('addrApt').value = btn.dataset.apt || '';
+                    document.getElementById('addrPostal').value = btn.dataset.postal || '';
+                    document.getElementById('addrFull').value = btn.dataset.full || '';
+                    document.getElementById('addrDirections').value = btn.dataset.directions || '';
+                    document.getElementById('addrDefault').checked = btn.dataset.default === 'true';
+                    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            });
+
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', function () {
+                    form.reset();
+                    form.setAttribute('action', addAction);
+                    document.getElementById('addrId').value = '';
+                    heading.textContent = 'Yeni Adres Ekle';
+                    submitBtn.textContent = 'Adres Ekle';
+                    cancelBtn.classList.add('d-none');
+                });
+            }
+        })();
+    </script>
+}

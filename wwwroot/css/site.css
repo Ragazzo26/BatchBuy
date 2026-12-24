@@ -825,3 +825,23 @@ input[type="radio"] {
   background: #f2f2f2;
   color: var(--sp-ink);
 }
+
+.bb-avatar-preview {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #f2f2f2;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  color: rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 2rem;
+}
+
+.bb-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

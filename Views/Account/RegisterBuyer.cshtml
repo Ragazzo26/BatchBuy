@@ -1,10 +1,10 @@
-@model BatchBuy.ViewModels.RegisterBuyerViewModel
+@model BatchBuy.ViewModels.QuickRegisterViewModel
 @{
     ViewData["Title"] = "Alıcı Kaydı";
 }
 
 <div class="row justify-content-center py-2 py-md-3">
-    <div class="col-md-7 col-lg-6">
+    <div class="col-md-7 col-lg-5">
         <div class="mb-3">
             <a asp-action="Register" class="small text-muted text-decoration-none">
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Hesap türü seçimine dön
@@ -13,12 +13,13 @@
 
         <div class="bb-card p-4">
             <div class="text-center mb-3">
-                <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:40px;width:auto;object-fit:contain;" width="120" height="40" />
+                <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:38px;width:auto;object-fit:contain;" width="114" height="38" />
             </div>
-            <h1 class="h4 fw-bold mb-1">Alıcı Hesabı Oluştur</h1>
-            <p class="small text-muted mb-3">
-                Hızlıca hesabınızı oluşturup kampanyaları incelemeye başlayın. Rezervasyon veya ödeme öncesinde işletme bilgilerinizi tamamlayarak doğrulama almanız gerekir.
-            </p>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <h1 class="h4 fw-bold mb-0">Hızlı Hesap Oluştur</h1>
+                <span class="badge bg-light text-dark border">Alıcı</span>
+            </div>
+            <p class="small text-muted mb-3">Hesabınızı oluşturun, ardından profilinizi ve teslimat adresinizi tamamlayın.</p>
 
             <form asp-action="RegisterBuyer" method="post" novalidate>
                 @Html.AntiForgeryToken()
@@ -37,7 +38,7 @@
                     </div>
                     <div class="col-12">
                         <label asp-for="Email" class="form-label small fw-semibold"></label>
-                        <input asp-for="Email" class="form-control" autocomplete="email" placeholder="adiniz@isletme.com" />
+                        <input asp-for="Email" class="form-control" autocomplete="email" placeholder="ornek@isletme.com" />
                         <span asp-validation-for="Email" class="text-danger small"></span>
                     </div>
                     <div class="col-12">
@@ -67,18 +68,13 @@
                     </div>
                 </div>
 
-                <div class="form-text mt-2 mb-3">
-                    Şifreniz en az 6 karakter (canlı ortamda en az 8 karakter, büyük/küçük harf ve rakam içeren) olmalıdır.
-                </div>
-
-                <button type="submit" class="btn btn-bb w-100 py-2">Alıcı Hesabı Oluştur</button>
+                <button type="submit" class="btn btn-bb w-100 py-2 mt-4">Devam Et</button>
             </form>
 
             <hr class="my-3" />
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
-                <a asp-action="RegisterSeller" class="text-muted text-decoration-none">Satıcı olarak mı başvuracaksınız?</a>
-                <a asp-action="Login" class="text-bb-orange fw-semibold text-decoration-none">Giriş Yap</a>
-            </div>
+            <p class="small text-center mb-0">
+                Zaten hesabınız var mı? <a asp-action="Login" class="text-bb-orange fw-semibold text-decoration-none">Giriş Yapın</a>
+            </p>
         </div>
     </div>
 </div>
@@ -93,9 +89,7 @@
                 var isPassword = input.type === 'password';
                 input.type = isPassword ? 'text' : 'password';
                 var icon = btn.querySelector('i');
-                if (icon) {
-                    icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
-                }
+                if (icon) icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
             });
         });
     </script>

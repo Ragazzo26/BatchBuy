@@ -98,3 +98,10 @@ public enum CampaignPhase
     FinalWindow,
     Ended
 }
+
+public enum OnboardingStatus
+{
+    NotStarted,
+    InProgress,
+    Completed
+}

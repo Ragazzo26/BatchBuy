@@ -44,6 +44,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ApplicationUser>(e =>
         {
             e.Property(x => x.FullName).HasMaxLength(150).IsRequired();
+            e.Property(x => x.FirstName).HasMaxLength(75);
+            e.Property(x => x.LastName).HasMaxLength(75);
+            e.Property(x => x.ProfilePhotoFileName).HasMaxLength(255);
+            e.Property(x => x.RegistrationIntent).HasMaxLength(20);
+            e.Property(x => x.OnboardingStatus).HasConversion<string>().HasMaxLength(30).HasDefaultValue(OnboardingStatus.NotStarted);
             e.Property(x => x.SuspensionReason).HasMaxLength(500);
         });
 
@@ -57,7 +62,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.BusinessEmail).HasMaxLength(200).IsRequired();
             e.Property(x => x.BusinessPhone).HasMaxLength(30).IsRequired();
             e.Property(x => x.MainAddress).HasMaxLength(500).IsRequired();
-            e.Property(x => x.TaxNumber).HasMaxLength(11).IsRequired();
+            e.Property(x => x.TaxNumber).HasMaxLength(11);
+            e.Property(x => x.IntendedProductGroups).HasMaxLength(500);
             e.Property(x => x.VerificationStatus).HasConversion<string>().HasMaxLength(40);
             e.Property(x => x.VerificationReviewNote).HasMaxLength(1000);
 
@@ -71,10 +77,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<BusinessAddress>(e =>
         {
             e.Property(x => x.Title).HasMaxLength(100).IsRequired();
+            e.Property(x => x.RecipientName).HasMaxLength(150);
+            e.Property(x => x.RecipientPhone).HasMaxLength(30);
             e.Property(x => x.City).HasMaxLength(100).IsRequired();
             e.Property(x => x.District).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Neighborhood).HasMaxLength(120);
             e.Property(x => x.StreetLine).HasMaxLength(300).IsRequired();
+            e.Property(x => x.BuildingNumber).HasMaxLength(40);
+            e.Property(x => x.ApartmentOrOfficeNo).HasMaxLength(40);
             e.Property(x => x.PostalCode).HasMaxLength(20).IsRequired();
+            e.Property(x => x.FullAddress).HasMaxLength(500);
+            e.Property(x => x.Directions).HasMaxLength(300);
             e.Property(x => x.NormalizedKey).HasMaxLength(600).IsRequired();
             e.HasIndex(x => new { x.BusinessProfileId, x.NormalizedKey });
 

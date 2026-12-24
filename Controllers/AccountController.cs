@@ -1,5 +1,6 @@
 using BatchBuy.Data;
 using BatchBuy.Enums;
+using BatchBuy.Helpers;
 using BatchBuy.Models;
 using BatchBuy.Services;
 using BatchBuy.ViewModels;
@@ -61,6 +62,11 @@ public class AccountController : Controller
 
         if (result.Succeeded)
         {
+            if (user is not null && !await _userManager.IsInRoleAsync(user, "Admin") && user.OnboardingStatus != OnboardingStatus.Completed)
+            {
+                return RedirectToAction(nameof(CompleteRegistration));
+            }
+
             if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
             return RedirectToAction("Index", "Home");
@@ -89,96 +95,48 @@ public class AccountController : Controller
     {
         if (User.Identity?.IsAuthenticated == true)
             return RedirectToAction("Index", "Home");
-        return View(new RegisterBuyerViewModel());
+        return View(new QuickRegisterViewModel());
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("sensitive")]
-    public async Task<IActionResult> RegisterBuyer(RegisterBuyerViewModel model)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var email = model.Email.Trim();
-        var fullName = $"{model.FirstName.Trim()} {model.LastName.Trim()}".Trim();
-        var user = new ApplicationUser
-        {
-            UserName = email,
-            Email = email,
-            FullName = fullName,
-            PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim(),
-            IsActive = true,
-            EmailConfirmed = true,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        var createResult = await _userManager.CreateAsync(user, model.Password);
-        if (!createResult.Succeeded)
-        {
-            foreach (var err in createResult.Errors)
-            {
-                ModelState.AddModelError(string.Empty, err.Description);
-            }
-            return View(model);
-        }
-
-        // Public Buyer registration grants only the Buyer role.
-        // BusinessProfile is intentionally not required until reservation/payment.
-        await _userManager.AddToRoleAsync(user, "Buyer");
-
-        await _signInManager.SignInAsync(user, isPersistent: false);
-        TempData["SuccessMessage"] = "Alıcı hesabınız oluşturuldu! Kampanyaları hemen inceleyebilirsiniz. Rezervasyon veya ödeme öncesinde İşletme Profilim sayfasından işletme bilgilerinizi tamamlayabilirsiniz.";
-        return RedirectToAction("Index", "Campaign");
-    }
+    public Task<IActionResult> RegisterBuyer(QuickRegisterViewModel model)
+        => HandleQuickRegistrationAsync(model, "Buyer", nameof(RegisterBuyer));
 
     [HttpGet]
     public IActionResult RegisterSeller()
     {
         if (User.Identity?.IsAuthenticated == true)
             return RedirectToAction("Index", "Home");
-        return View(new RegisterSellerViewModel());
+        return View(new QuickRegisterViewModel());
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("sensitive")]
-    public async Task<IActionResult> RegisterSeller(RegisterSellerViewModel model, IFormFile? supportingDocument)
+    public Task<IActionResult> RegisterSeller(QuickRegisterViewModel model)
+        => HandleQuickRegistrationAsync(model, "Seller", nameof(RegisterSeller));
+
+    private async Task<IActionResult> HandleQuickRegistrationAsync(QuickRegisterViewModel model, string intent, string viewName)
     {
         if (!ModelState.IsValid)
-            return View(model);
+            return View(viewName, model);
 
         var email = model.Email.Trim();
-        var fullName = $"{model.FirstName.Trim()} {model.LastName.Trim()}".Trim();
-        var contactName = string.IsNullOrWhiteSpace(model.ContactPersonName)
-            ? fullName
-            : model.ContactPersonName.Trim();
-        var businessEmail = string.IsNullOrWhiteSpace(model.BusinessEmail)
-            ? email
-            : model.BusinessEmail.Trim();
-
-        // Validate optional supporting document before creating account records
-        if (supportingDocument is not null && supportingDocument.Length > 0)
-        {
-            var ext = Path.GetExtension(supportingDocument.FileName).ToLowerInvariant();
-            if (supportingDocument.Length > FileStorageService.MaxPrivateDocumentBytes)
-            {
-                ModelState.AddModelError(string.Empty, "Destekleyici belge en fazla 10 MB olabilir.");
-                return View(model);
-            }
-            if (ext is not (".pdf" or ".jpg" or ".jpeg" or ".png"))
-            {
-                ModelState.AddModelError(string.Empty, "Destekleyici belge yalnızca PDF, JPG veya PNG formatında olabilir.");
-                return View(model);
-            }
-        }
+        var firstName = model.FirstName.Trim();
+        var lastName = model.LastName.Trim();
 
         var user = new ApplicationUser
         {
             UserName = email,
             Email = email,
-            FullName = fullName,
-            PhoneNumber = model.BusinessPhone.Trim(),
+            FirstName = firstName,
+            LastName = lastName,
+            FullName = $"{firstName} {lastName}".Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim(),
+            RegistrationIntent = intent,
+            OnboardingStatus = OnboardingStatus.NotStarted,
             IsActive = true,
             EmailConfirmed = true,
             CreatedAtUtc = DateTime.UtcNow
@@ -191,74 +149,294 @@ public class AccountController : Controller
             {
                 ModelState.AddModelError(string.Empty, err.Description);
             }
-            return View(model);
+            return View(viewName, model);
         }
 
         // Enforce server-side: public registration never grants Admin or Seller immediately.
         await _userManager.AddToRoleAsync(user, "Buyer");
+        await _signInManager.SignInAsync(user, isPersistent: false);
 
-        var profile = new BusinessProfile
-        {
-            UserId = user.Id,
-            CompanyName = model.CompanyName.Trim(),
-            BusinessType = model.BusinessType.Trim(),
-            ContactPersonName = contactName,
-            BusinessEmail = businessEmail,
-            BusinessPhone = model.BusinessPhone.Trim(),
-            MainAddress = model.MainAddress.Trim(),
-            TaxNumber = model.TaxNumber.Trim(),
-            VerificationStatus = VerificationStatus.Pending,
-            CreatedAtUtc = DateTime.UtcNow
-        };
+        return RedirectToAction(nameof(CompleteRegistration));
+    }
 
-        _db.BusinessProfiles.Add(profile);
-        await _db.SaveChangesAsync();
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> CompleteRegistration()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
 
-        var noteParts = new List<string>
+        if (User.IsInRole("Admin"))
+            return RedirectToAction("Index", "Admin");
+
+        var isSellerIntent = string.Equals(user.RegistrationIntent, "Seller", StringComparison.OrdinalIgnoreCase);
+
+        if (user.OnboardingStatus == OnboardingStatus.Completed)
         {
-            $"Ürün Grupları: {model.ProductGroups.Trim()}",
-            model.SellerApplicationNote.Trim()
-        };
-        if (!string.IsNullOrWhiteSpace(model.AdditionalInfo))
-        {
-            noteParts.Add($"Ek Bilgi: {model.AdditionalInfo.Trim()}");
+            return isSellerIntent
+                ? RedirectToAction(nameof(SellerApplicationStatus))
+                : RedirectToAction("Profile", "Business");
         }
 
-        _db.SellerApplications.Add(new SellerApplication
-        {
-            BusinessProfileId = profile.Id,
-            ApplicationNote = string.Join("\n", noteParts),
-            Status = Enums.SellerApplicationStatus.Pending,
-            CreatedAtUtc = DateTime.UtcNow
-        });
+        var profile = await _db.BusinessProfiles
+            .AsNoTracking()
+            .Include(b => b.Addresses)
+            .FirstOrDefaultAsync(b => b.UserId == user.Id);
 
-        if (supportingDocument is not null && supportingDocument.Length > 0)
+        var defaultAddress = profile?.Addresses.FirstOrDefault(a => a.IsDefault && a.IsActive)
+            ?? profile?.Addresses.FirstOrDefault(a => a.IsActive);
+
+        var (fallbackFirst, fallbackLast) = SplitFullName(user.FullName);
+
+        var vm = new CompleteRegistrationViewModel
         {
-            var saved = await _fileStorage.SavePrivateDocumentAsync(supportingDocument);
-            if (saved.Success)
+            Intent = isSellerIntent ? "Seller" : "Buyer",
+            OnboardingStatus = user.OnboardingStatus,
+            ExistingProfilePhotoFileName = user.ProfilePhotoFileName,
+            FirstName = string.IsNullOrWhiteSpace(user.FirstName) ? fallbackFirst : user.FirstName,
+            LastName = string.IsNullOrWhiteSpace(user.LastName) ? fallbackLast : user.LastName,
+            Email = user.Email ?? string.Empty,
+            PhoneNumber = user.PhoneNumber,
+            CompanyName = profile?.CompanyName,
+            BusinessType = profile?.BusinessType,
+            BusinessPhone = profile?.BusinessPhone,
+            BusinessEmail = profile is not null && !string.Equals(profile.BusinessEmail, user.Email, StringComparison.OrdinalIgnoreCase)
+                ? profile.BusinessEmail
+                : null,
+            IntendedProductGroups = profile?.IntendedProductGroups,
+            AddressTitle = defaultAddress?.Title,
+            RecipientName = defaultAddress?.RecipientName,
+            RecipientPhone = defaultAddress?.RecipientPhone,
+            City = defaultAddress?.City,
+            District = defaultAddress?.District,
+            Neighborhood = defaultAddress?.Neighborhood,
+            StreetLine = defaultAddress?.StreetLine,
+            BuildingNumber = defaultAddress?.BuildingNumber,
+            ApartmentOrOfficeNo = defaultAddress?.ApartmentOrOfficeNo,
+            PostalCode = defaultAddress?.PostalCode,
+            FullAddress = defaultAddress?.FullAddress,
+            Directions = defaultAddress?.Directions
+        };
+
+        return View(vm);
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteRegistration(CompleteRegistrationViewModel model, IFormFile? profilePhoto, string submitAction = "complete")
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
+
+        var isSellerIntent = string.Equals(user.RegistrationIntent, "Seller", StringComparison.OrdinalIgnoreCase);
+        var isDraft = string.Equals(submitAction, "draft", StringComparison.OrdinalIgnoreCase);
+
+        model.Intent = isSellerIntent ? "Seller" : "Buyer";
+        model.Email = user.Email ?? string.Empty;
+        model.ExistingProfilePhotoFileName = user.ProfilePhotoFileName;
+        model.OnboardingStatus = user.OnboardingStatus;
+
+        if (!isDraft)
+        {
+            ValidateCompleteOnboarding(model, isSellerIntent);
+        }
+
+        // Validate optional profile photo before saving anything
+        if (profilePhoto is not null && profilePhoto.Length > 0)
+        {
+            var photoResult = await _fileStorage.SaveProfilePhotoAsync(profilePhoto);
+            if (!photoResult.Success)
             {
-                _db.VerificationDocuments.Add(new VerificationDocument
+                ModelState.AddModelError(string.Empty, photoResult.Error ?? "Profil fotoğrafı yüklenemedi.");
+                return View(model);
+            }
+
+            if (!string.IsNullOrEmpty(user.ProfilePhotoFileName))
+            {
+                _fileStorage.DeleteProfilePhoto(user.ProfilePhotoFileName);
+            }
+            user.ProfilePhotoFileName = photoResult.StoredFileName;
+            model.ExistingProfilePhotoFileName = photoResult.StoredFileName;
+        }
+        else if (model.RemoveProfilePhoto && !string.IsNullOrEmpty(user.ProfilePhotoFileName))
+        {
+            _fileStorage.DeleteProfilePhoto(user.ProfilePhotoFileName);
+            user.ProfilePhotoFileName = null;
+            model.ExistingProfilePhotoFileName = null;
+        }
+
+        if (!ModelState.IsValid)
+            return View(model);
+
+        // Save personal info (prefilled & editable)
+        var firstName = (model.FirstName ?? string.Empty).Trim();
+        var lastName = (model.LastName ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(firstName)) user.FirstName = firstName;
+        if (!string.IsNullOrWhiteSpace(lastName)) user.LastName = lastName;
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+        if (!string.IsNullOrWhiteSpace(fullName)) user.FullName = fullName;
+        user.PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? user.PhoneNumber : model.PhoneNumber.Trim();
+
+        // Upsert BusinessProfile if business info is started or completing
+        var hasBusinessInput = !string.IsNullOrWhiteSpace(model.CompanyName)
+            || !string.IsNullOrWhiteSpace(model.BusinessType)
+            || !string.IsNullOrWhiteSpace(model.BusinessPhone)
+            || !string.IsNullOrWhiteSpace(model.IntendedProductGroups);
+
+        BusinessProfile? profile = await _db.BusinessProfiles
+            .Include(b => b.Addresses)
+            .Include(b => b.SellerApplications)
+            .FirstOrDefaultAsync(b => b.UserId == user.Id);
+
+        var summaryAddress = BuildAddressSummary(model);
+
+        if (!isDraft || hasBusinessInput)
+        {
+            var bizEmail = string.IsNullOrWhiteSpace(model.BusinessEmail)
+                ? (user.Email ?? string.Empty)
+                : model.BusinessEmail.Trim();
+
+            if (profile is null)
+            {
+                profile = new BusinessProfile
                 {
-                    BusinessProfileId = profile.Id,
-                    OriginalFileName = Path.GetFileName(supportingDocument.FileName),
-                    StoredFileName = saved.StoredFileName!,
-                    ContentType = saved.ContentType!,
-                    FileSizeBytes = saved.FileSize,
-                    Description = "Satıcı kayıt başvurusu destekleyici belgesi",
-                    UploadedAtUtc = DateTime.UtcNow
-                });
+                    UserId = user.Id,
+                    CompanyName = model.CompanyName?.Trim() ?? string.Empty,
+                    BusinessType = model.BusinessType?.Trim() ?? string.Empty,
+                    ContactPersonName = string.IsNullOrWhiteSpace(user.FullName) ? (user.Email ?? string.Empty) : user.FullName,
+                    BusinessEmail = bizEmail,
+                    BusinessPhone = model.BusinessPhone?.Trim() ?? string.Empty,
+                    MainAddress = summaryAddress,
+                    TaxNumber = null, // Optional legacy column, intentionally not collected during onboarding
+                    IntendedProductGroups = isSellerIntent ? model.IntendedProductGroups?.Trim() : null,
+                    VerificationStatus = VerificationStatus.Pending,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                _db.BusinessProfiles.Add(profile);
+                await _db.SaveChangesAsync();
             }
             else
             {
-                TempData["ErrorMessage"] = $"Hesabınız ve başvurunuz oluşturuldu, ancak belge yüklenemedi: {saved.Error} Belgeyi İşletme Profilim sayfasından tekrar yükleyebilirsiniz.";
+                profile.CompanyName = model.CompanyName?.Trim() ?? profile.CompanyName;
+                profile.BusinessType = model.BusinessType?.Trim() ?? profile.BusinessType;
+                profile.ContactPersonName = string.IsNullOrWhiteSpace(user.FullName) ? profile.ContactPersonName : user.FullName;
+                profile.BusinessEmail = bizEmail;
+                profile.BusinessPhone = model.BusinessPhone?.Trim() ?? profile.BusinessPhone;
+                if (!string.IsNullOrWhiteSpace(summaryAddress))
+                    profile.MainAddress = summaryAddress;
+                if (isSellerIntent)
+                    profile.IntendedProductGroups = model.IntendedProductGroups?.Trim();
+                profile.UpdatedAtUtc = DateTime.UtcNow;
+
+                if (!isDraft && profile.VerificationStatus != VerificationStatus.Approved)
+                {
+                    profile.VerificationStatus = VerificationStatus.Pending;
+                }
+                await _db.SaveChangesAsync();
+            }
+
+            // Upsert primary default BusinessAddress (avoid duplicates on repeated draft saves)
+            var hasAddressInput = !string.IsNullOrWhiteSpace(model.AddressTitle)
+                || !string.IsNullOrWhiteSpace(model.City)
+                || !string.IsNullOrWhiteSpace(model.District)
+                || !string.IsNullOrWhiteSpace(model.StreetLine)
+                || !string.IsNullOrWhiteSpace(model.PostalCode);
+
+            if (!isDraft || hasAddressInput)
+            {
+                var defaultAddr = profile.Addresses.FirstOrDefault(a => a.IsDefault && a.IsActive)
+                    ?? profile.Addresses.FirstOrDefault(a => a.IsActive);
+
+                var city = model.City?.Trim() ?? string.Empty;
+                var district = model.District?.Trim() ?? string.Empty;
+                var streetLine = model.StreetLine?.Trim() ?? string.Empty;
+                var postalCode = model.PostalCode?.Trim() ?? string.Empty;
+                var normKey = CurrencyHelper.NormalizeAddressKey(city, district, streetLine, postalCode);
+
+                if (defaultAddr is null)
+                {
+                    _db.BusinessAddresses.Add(new BusinessAddress
+                    {
+                        BusinessProfileId = profile.Id,
+                        Title = string.IsNullOrWhiteSpace(model.AddressTitle) ? "Ana Adres" : model.AddressTitle.Trim(),
+                        RecipientName = model.RecipientName?.Trim(),
+                        RecipientPhone = model.RecipientPhone?.Trim(),
+                        City = city,
+                        District = district,
+                        Neighborhood = model.Neighborhood?.Trim(),
+                        StreetLine = streetLine,
+                        BuildingNumber = model.BuildingNumber?.Trim(),
+                        ApartmentOrOfficeNo = model.ApartmentOrOfficeNo?.Trim(),
+                        PostalCode = postalCode,
+                        FullAddress = model.FullAddress?.Trim(),
+                        Directions = model.Directions?.Trim(),
+                        NormalizedKey = normKey,
+                        IsDefault = true,
+                        IsActive = true,
+                        CreatedAtUtc = DateTime.UtcNow
+                    });
+                }
+                else
+                {
+                    defaultAddr.Title = string.IsNullOrWhiteSpace(model.AddressTitle) ? defaultAddr.Title : model.AddressTitle.Trim();
+                    defaultAddr.RecipientName = model.RecipientName?.Trim();
+                    defaultAddr.RecipientPhone = model.RecipientPhone?.Trim();
+                    defaultAddr.City = city;
+                    defaultAddr.District = district;
+                    defaultAddr.Neighborhood = model.Neighborhood?.Trim();
+                    defaultAddr.StreetLine = streetLine;
+                    defaultAddr.BuildingNumber = model.BuildingNumber?.Trim();
+                    defaultAddr.ApartmentOrOfficeNo = model.ApartmentOrOfficeNo?.Trim();
+                    defaultAddr.PostalCode = postalCode;
+                    defaultAddr.FullAddress = model.FullAddress?.Trim();
+                    defaultAddr.Directions = model.Directions?.Trim();
+                    defaultAddr.NormalizedKey = normKey;
+                    defaultAddr.IsDefault = true;
+                }
+                await _db.SaveChangesAsync();
             }
         }
 
-        await _db.SaveChangesAsync();
+        if (isDraft)
+        {
+            user.OnboardingStatus = OnboardingStatus.InProgress;
+            await _userManager.UpdateAsync(user);
+            TempData["SuccessMessage"] = "Bilgileriniz taslak olarak kaydedildi. Kaldığınız yerden istediğiniz zaman devam edebilirsiniz.";
+            return RedirectToAction(nameof(CompleteRegistration));
+        }
 
-        await _signInManager.SignInAsync(user, isPersistent: false);
-        TempData["SuccessMessage"] = "Satıcı başvurunuz ve işletme kaydınız alındı! İşletme doğrulaması ve satıcı başvurusu yönetici tarafından ayrı ayrı incelenecektir.";
-        return RedirectToAction(nameof(SellerApplicationStatus));
+        // Complete SellerApplication upsert (no duplicates, Seller role remains locked until Admin approval)
+        if (isSellerIntent && profile is not null)
+        {
+            var hasPending = profile.SellerApplications.Any(a => a.Status == Enums.SellerApplicationStatus.Pending);
+            if (!hasPending && !User.IsInRole("Seller"))
+            {
+                _db.SellerApplications.Add(new SellerApplication
+                {
+                    BusinessProfileId = profile.Id,
+                    ApplicationNote = string.IsNullOrWhiteSpace(model.IntendedProductGroups)
+                        ? "Satıcı başvurusu onboarding sırasında gönderildi."
+                        : $"Satmak istediği ürünler: {model.IntendedProductGroups.Trim()}",
+                    Status = Enums.SellerApplicationStatus.Pending,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+                await _db.SaveChangesAsync();
+            }
+        }
+
+        user.OnboardingStatus = OnboardingStatus.Completed;
+        user.OnboardingCompletedAtUtc = DateTime.UtcNow;
+        await _userManager.UpdateAsync(user);
+
+        if (isSellerIntent)
+        {
+            TempData["SuccessMessage"] = "Profiliniz tamamlandı ve satıcı başvurunuz gönderildi! Yönetici onayları sonrası satış yetkiniz aktif edilecektir.";
+            return RedirectToAction(nameof(SellerApplicationStatus));
+        }
+
+        TempData["SuccessMessage"] = "Profiliniz tamamlandı! Kampanyaları hemen inceleyebilirsiniz. Rezervasyon ve ödeme işlemleri işletme doğrulamanız onaylandıktan sonra açılacaktır.";
+        return RedirectToAction("Index", "Campaign");
     }
 
     [HttpGet]
@@ -274,7 +452,7 @@ public class AccountController : Controller
             .FirstOrDefaultAsync(b => b.UserId == user.Id);
 
         if (profile is null)
-            return RedirectToAction("Profile", "Business");
+            return RedirectToAction(nameof(CompleteRegistration));
 
         ViewBag.IsSellerRole = User.IsInRole("Seller");
         return View(profile);
@@ -291,4 +469,61 @@ public class AccountController : Controller
 
     [HttpGet]
     public IActionResult AccessDenied() => View();
+
+    private void ValidateCompleteOnboarding(CompleteRegistrationViewModel model, bool isSellerIntent)
+    {
+        if (string.IsNullOrWhiteSpace(model.FirstName))
+            ModelState.AddModelError(nameof(model.FirstName), "Ad zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.LastName))
+            ModelState.AddModelError(nameof(model.LastName), "Soyad zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.PhoneNumber))
+            ModelState.AddModelError(nameof(model.PhoneNumber), "Telefon numarası zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.CompanyName))
+            ModelState.AddModelError(nameof(model.CompanyName), "İşletme adı zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.BusinessType))
+            ModelState.AddModelError(nameof(model.BusinessType), "Faaliyet alanı zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.BusinessPhone))
+            ModelState.AddModelError(nameof(model.BusinessPhone), "İşletme telefonu zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.AddressTitle))
+            ModelState.AddModelError(nameof(model.AddressTitle), "Adres başlığı zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.RecipientName))
+            ModelState.AddModelError(nameof(model.RecipientName), "Teslim alacak kişi zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.RecipientPhone))
+            ModelState.AddModelError(nameof(model.RecipientPhone), "Teslimat telefonu zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.City))
+            ModelState.AddModelError(nameof(model.City), "İl zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.District))
+            ModelState.AddModelError(nameof(model.District), "İlçe zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.Neighborhood))
+            ModelState.AddModelError(nameof(model.Neighborhood), "Mahalle zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.StreetLine))
+            ModelState.AddModelError(nameof(model.StreetLine), "Cadde / Sokak zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.BuildingNumber))
+            ModelState.AddModelError(nameof(model.BuildingNumber), "Bina No zorunludur.");
+        if (string.IsNullOrWhiteSpace(model.PostalCode))
+            ModelState.AddModelError(nameof(model.PostalCode), "Posta kodu zorunludur.");
+
+        if (isSellerIntent && string.IsNullOrWhiteSpace(model.IntendedProductGroups))
+            ModelState.AddModelError(nameof(model.IntendedProductGroups), "Lütfen satmak istediğiniz ürün gruplarını belirtiniz.");
+    }
+
+    private static string BuildAddressSummary(CompleteRegistrationViewModel m)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(m.Neighborhood)) parts.Add(m.Neighborhood.Trim());
+        if (!string.IsNullOrWhiteSpace(m.StreetLine)) parts.Add(m.StreetLine.Trim());
+        if (!string.IsNullOrWhiteSpace(m.BuildingNumber)) parts.Add($"No:{m.BuildingNumber.Trim()}");
+        if (!string.IsNullOrWhiteSpace(m.ApartmentOrOfficeNo)) parts.Add($"Daire:{m.ApartmentOrOfficeNo.Trim()}");
+        if (!string.IsNullOrWhiteSpace(m.District) || !string.IsNullOrWhiteSpace(m.City))
+            parts.Add($"{m.District?.Trim()} / {m.City?.Trim()}".Trim(' ', '/'));
+        if (!string.IsNullOrWhiteSpace(m.PostalCode)) parts.Add(m.PostalCode.Trim());
+        return string.Join(", ", parts);
+    }
+
+    private static (string First, string Last) SplitFullName(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return (string.Empty, string.Empty);
+        var parts = fullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1 ? (parts[0], string.Empty) : (parts[0], parts[1]);
+    }
 }

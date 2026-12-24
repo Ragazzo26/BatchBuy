@@ -93,7 +93,15 @@
                             <strong>@b.CompanyName</strong>
                             <span class="badge @b.VerificationStatus.ToBadgeCssClass()">@b.VerificationStatus.ToTurkishLabel()</span>
                         </div>
-                        <div class="text-muted">VKN/TCKN: @b.TaxNumber • @b.User.Email</div>
+                        <div class="text-muted">@b.BusinessType • @b.BusinessPhone • @b.User.Email</div>
+                        @if (!string.IsNullOrWhiteSpace(b.MainAddress))
+                        {
+                            <div class="text-muted"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>@b.MainAddress</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(b.TaxNumber))
+                        {
+                            <div class="text-muted">VKN/TCKN: @b.TaxNumber</div>
+                        }
                         @if (b.VerificationDocuments.Any())
                         {
                             <div class="mt-1">
@@ -141,8 +149,15 @@
                                 <span class="badge @a.Status.ToBadgeCssClass()" title="Satıcı Başvuru Durumu">Satıcı: @a.Status.ToTurkishLabel()</span>
                             </div>
                         </div>
-                        <div class="text-muted">VKN/TCKN: @a.BusinessProfile.TaxNumber • @a.BusinessProfile.User.Email</div>
-                        <div class="text-muted">@a.ApplicationNote</div>
+                        <div class="text-muted">@a.BusinessProfile.BusinessType • @a.BusinessProfile.BusinessPhone • @a.BusinessProfile.User.Email</div>
+                        @if (!string.IsNullOrWhiteSpace(a.BusinessProfile.IntendedProductGroups))
+                        {
+                            <div class="text-muted"><strong>Ürünler:</strong> @a.BusinessProfile.IntendedProductGroups</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(a.ApplicationNote))
+                        {
+                            <div class="text-muted">@a.ApplicationNote</div>
+                        }
                         <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2 js-review-form" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="applicationId" value="@a.Id" />

@@ -3,6 +3,7 @@ namespace BatchBuy.Services;
 public class FileStorageService
 {
     public const long MaxProductImageBytes = 5 * 1024 * 1024; // 5 MB
+    public const long MaxProfilePhotoBytes = 2 * 1024 * 1024; // 2 MB
     public const long MaxPrivateDocumentBytes = 10 * 1024 * 1024; // 10 MB
 
     private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -33,7 +34,63 @@ public class FileStorageService
     }
 
     public string ProductUploadsRoot => Path.Combine(_env.WebRootPath, "uploads", "products");
+    // Profile photos are public marketplace avatars with unguessable GUID filenames and strict validation.
+    // Private verification and dispute documents remain outside wwwroot in App_Data.
+    public string AvatarUploadsRoot => Path.Combine(_env.WebRootPath, "uploads", "avatars");
     public string PrivateDocumentsRoot => Path.Combine(_env.ContentRootPath, "App_Data", "uploads", "documents");
+
+    public async Task<(bool Success, string? Error, string? StoredFileName)> SaveProfilePhotoAsync(IFormFile file)
+    {
+        if (file is null || file.Length == 0)
+            return (false, "Lütfen geçerli bir profil fotoğrafı seçiniz.", null);
+
+        if (file.Length > MaxProfilePhotoBytes)
+            return (false, "Profil fotoğrafı en fazla 2 MB olabilir.", null);
+
+        var ext = Path.GetExtension(file.FileName);
+        if (string.IsNullOrEmpty(ext) || !AllowedImageExtensions.Contains(ext))
+            return (false, "Sadece JPG, JPEG, PNG veya WEBP formatında fotoğraf yükleyebilirsiniz.", null);
+
+        if (!AllowedImageContentTypes.Contains(file.ContentType))
+            return (false, "Geçersiz görsel içerik türü.", null);
+
+        byte[] header = new byte[12];
+        using (var stream = file.OpenReadStream())
+        {
+            var read = await stream.ReadAsync(header.AsMemory(0, header.Length));
+            if (!HasValidSignature(ext, header, read))
+                return (false, "Dosya içeriği uzantısı ile eşleşmiyor (geçersiz görsel imzası).", null);
+        }
+
+        Directory.CreateDirectory(AvatarUploadsRoot);
+        var safeExt = ext.ToLowerInvariant() == ".jpeg" ? ".jpg" : ext.ToLowerInvariant();
+        var storedName = $"{Guid.NewGuid():N}{safeExt}";
+        var fullPath = Path.Combine(AvatarUploadsRoot, storedName);
+
+        using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write))
+        {
+            await file.CopyToAsync(fs);
+        }
+
+        return (true, null, storedName);
+    }
+
+    public void DeleteProfilePhoto(string? storedFileName)
+    {
+        if (string.IsNullOrWhiteSpace(storedFileName))
+            return;
+
+        var fileNameOnly = Path.GetFileName(storedFileName);
+        if (fileNameOnly != storedFileName || storedFileName.Contains("..", StringComparison.Ordinal))
+            return;
+
+        var rootFull = Path.GetFullPath(AvatarUploadsRoot);
+        var candidate = Path.GetFullPath(Path.Combine(rootFull, fileNameOnly));
+        if (candidate.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && File.Exists(candidate))
+        {
+            File.Delete(candidate);
+        }
+    }
 
     public async Task<(bool Success, string? Error, string? StoredFileName, string? ContentType, long FileSize)> SaveProductImageAsync(IFormFile file)
     {

@@ -8,6 +8,14 @@ public static class ImageHelper
     public const string BrandLogoUrl = "/images/general/batchbuy-logo.png";
     public const string BrandLogoWhiteUrl = "/images/general/batchbuy-logo-white.png";
 
+    public static string? GetProfilePhotoUrl(string? storedFileName)
+    {
+        if (string.IsNullOrWhiteSpace(storedFileName))
+            return null;
+
+        return $"/uploads/avatars/{Path.GetFileName(storedFileName)}";
+    }
+
     public static string GetProductImageUrl(ProductImage? image)
     {
         if (image is null || string.IsNullOrWhiteSpace(image.StoredFileName))

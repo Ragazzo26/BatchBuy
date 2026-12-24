@@ -242,4 +242,84 @@ public class SqlServerIntegrationTests
         Assert.NotNull(loadedWithProfile!.BusinessProfile);
         Assert.Equal(VerificationStatus.Pending, loadedWithProfile.BusinessProfile!.VerificationStatus);
     }
+
+    [Fact]
+    public async Task ResumableOnboarding_NullableTaxNumber_AndStructuredAddress_PersistCleanly()
+    {
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var user = new ApplicationUser
+        {
+            Id = $"onb-user-{suffix}",
+            UserName = $"onb_{suffix}@batchbuy.test",
+            NormalizedUserName = $"ONB_{suffix}@BATCHBUY.TEST",
+            Email = $"onb_{suffix}@batchbuy.test",
+            NormalizedEmail = $"ONB_{suffix}@BATCHBUY.TEST",
+            FirstName = "Ayşe",
+            LastName = "Demir",
+            FullName = "Ayşe Demir",
+            RegistrationIntent = "Seller",
+            OnboardingStatus = OnboardingStatus.NotStarted,
+            IsActive = true
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        // Transition to InProgress with partial BusinessProfile (TaxNumber = null)
+        user.OnboardingStatus = OnboardingStatus.InProgress;
+        var biz = new BusinessProfile
+        {
+            UserId = user.Id,
+            CompanyName = $"Demir Gıda {suffix}",
+            BusinessType = "Gıda Toptancısı",
+            ContactPersonName = user.FullName,
+            BusinessEmail = user.Email,
+            BusinessPhone = "02125551122",
+            MainAddress = "Caferağa Mah., Moda Cad., No:12, Kadıköy / İstanbul, 34710",
+            TaxNumber = null,
+            IntendedProductGroups = "Kahve, çay, ambalaj ürünleri",
+            VerificationStatus = VerificationStatus.Pending
+        };
+        db.BusinessProfiles.Add(biz);
+        await db.SaveChangesAsync();
+
+        var addr = new BusinessAddress
+        {
+            BusinessProfileId = biz.Id,
+            Title = "Merkez Depo",
+            RecipientName = "Ayşe Demir",
+            RecipientPhone = "05551112233",
+            City = "İstanbul",
+            District = "Kadıköy",
+            Neighborhood = "Caferağa Mah.",
+            StreetLine = "Moda Cad.",
+            BuildingNumber = "12",
+            ApartmentOrOfficeNo = "Zemin",
+            PostalCode = "34710",
+            FullAddress = "Arka yükleme kapısı",
+            Directions = "Fırının yanı",
+            NormalizedKey = CurrencyHelper.NormalizeAddressKey("İstanbul", "Kadıköy", "Moda Cad.", "34710"),
+            IsDefault = true,
+            IsActive = true
+        };
+        db.BusinessAddresses.Add(addr);
+        user.OnboardingStatus = OnboardingStatus.Completed;
+        user.OnboardingCompletedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        var reloaded = await db.Users
+            .AsNoTracking()
+            .Include(u => u.BusinessProfile!).ThenInclude(b => b.Addresses)
+            .FirstOrDefaultAsync(u => u.Id == user.Id);
+
+        Assert.NotNull(reloaded);
+        Assert.Equal(OnboardingStatus.Completed, reloaded!.OnboardingStatus);
+        Assert.Null(reloaded.BusinessProfile!.TaxNumber);
+        Assert.Equal("Kahve, çay, ambalaj ürünleri", reloaded.BusinessProfile.IntendedProductGroups);
+        Assert.Single(reloaded.BusinessProfile.Addresses);
+        Assert.Equal("Caferağa Mah.", reloaded.BusinessProfile.Addresses.First().Neighborhood);
+        Assert.Equal("Arka yükleme kapısı", reloaded.BusinessProfile.Addresses.First().FullAddress);
+    }
 }
