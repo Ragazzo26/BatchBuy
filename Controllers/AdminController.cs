@@ -91,7 +91,12 @@ public class AdminController : Controller
             .OrderByDescending(p => p.CreatedAtUtc)
             .ToListAsync();
 
-        ViewBag.Categories = await _db.ProductCategories.OrderBy(c => c.DisplayOrder).ToListAsync();
+        ViewBag.Categories = await _db.ProductCategories
+            .Include(c => c.ParentCategory)
+            .OrderBy(c => c.ParentCategoryId.HasValue)
+            .ThenBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Name)
+            .ToListAsync();
         ViewBag.Units = await _db.MeasurementUnits.OrderBy(u => u.Name).ToListAsync();
         ViewBag.Inquiries = await _db.CorporateInquiries.OrderByDescending(i => i.CreatedAtUtc).Take(30).ToListAsync();
         ViewBag.AuditLogs = await _db.AdminActionLogs.OrderByDescending(l => l.CreatedAtUtc).Take(50).ToListAsync();
@@ -104,17 +109,16 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ReviewVerification(int businessProfileId, VerificationStatus status, string? reason)
     {
-        if (status != VerificationStatus.Approved && string.IsNullOrWhiteSpace(reason))
-        {
-            TempData["ErrorMessage"] = "Red veya ek bilgi kararı için gerekçe zorunludur.";
-            return RedirectToAction(nameof(Index));
-        }
-
         var biz = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.Id == businessProfileId);
         var admin = await _userManager.GetUserAsync(User);
         if (biz is null || admin is null) return NotFound();
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (biz.VerificationStatus == status && biz.VerificationReviewNote == trimmedReason)
+        {
+            TempData["SuccessMessage"] = "Doğrulama durumu zaten güncel.";
+            return RedirectToAction(nameof(Index));
+        }
         biz.VerificationStatus = status;
         biz.VerificationReviewNote = trimmedReason;
         biz.VerificationReviewedByUserId = admin.Id;
@@ -143,17 +147,16 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ReviewSellerApplication(int applicationId, SellerApplicationStatus status, string? reason)
     {
-        if (status != SellerApplicationStatus.Approved && string.IsNullOrWhiteSpace(reason))
-        {
-            TempData["ErrorMessage"] = "Red veya ek bilgi kararı için gerekçe zorunludur.";
-            return RedirectToAction(nameof(Index));
-        }
-
         var app = await _db.SellerApplications.Include(a => a.BusinessProfile).ThenInclude(b => b.User).FirstOrDefaultAsync(a => a.Id == applicationId);
         var admin = await _userManager.GetUserAsync(User);
         if (app is null || admin is null) return NotFound();
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (app.Status == status && app.ReviewNote == trimmedReason)
+        {
+            TempData["SuccessMessage"] = "Satıcı başvuru durumu zaten güncel.";
+            return RedirectToAction(nameof(Index));
+        }
         app.Status = status;
         app.ReviewNote = trimmedReason;
         app.ReviewedByUserId = admin.Id;
@@ -216,7 +219,7 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CancelCampaign(int campaignId, string reason)
+    public async Task<IActionResult> CancelCampaign(int campaignId, string? reason)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return Challenge();
@@ -230,7 +233,7 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ReleasePayment(int paymentId, string reason)
+    public async Task<IActionResult> ReleasePayment(int paymentId, string? reason)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return Challenge();
@@ -242,7 +245,7 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResolveDispute(int disputeId, DisputeStatus resolution, decimal? partialRefundAmount, string reason)
+    public async Task<IActionResult> ResolveDispute(int disputeId, DisputeStatus resolution, decimal? partialRefundAmount, string? reason)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return Challenge();
@@ -254,31 +257,33 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleProductActive(int productId, string reason)
+    public async Task<IActionResult> ToggleProductActive(int productId, bool? makeActive, string? reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            TempData["ErrorMessage"] = "İşlem gerekçesi zorunludur.";
-            return RedirectToAction(nameof(Index));
-        }
-
         var admin = await _userManager.GetUserAsync(User);
         var product = await _db.Products.FindAsync(productId);
         if (admin is null || product is null) return NotFound();
 
-        product.IsActive = !product.IsActive;
-        product.DeactivationReason = product.IsActive ? null : reason.Trim();
+        var targetActive = makeActive ?? !product.IsActive;
+        if (product.IsActive == targetActive)
+        {
+            TempData["SuccessMessage"] = product.IsActive ? "Ürün zaten aktif." : "Ürün zaten pasif.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        product.IsActive = targetActive;
+        product.DeactivationReason = product.IsActive ? null : trimmedReason;
         product.UpdatedAtUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        await _audit.LogAsync(admin.Id, admin.Email!, "Product", product.Id.ToString(), product.IsActive ? "Reactivate" : "Deactivate", reason.Trim());
-        TempData["SuccessMessage"] = product.IsActive ? "Ürün yeniden aktifleştirildi." : "Ürün devre dışı bırakıldı.";
+        await _audit.LogAsync(admin.Id, admin.Email!, "Product", product.Id.ToString(), product.IsActive ? "Reactivate" : "Deactivate", trimmedReason);
+        TempData["SuccessMessage"] = product.IsActive ? "Ürün yeniden aktifleştirildi." : "Ürün pasif duruma alındı.";
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleUserActive(string userId, string? reason)
+    public async Task<IActionResult> ToggleUserActive(string userId, bool? makeActive, string? reason)
     {
         var admin = await _userManager.GetUserAsync(User);
         var target = await _userManager.FindByIdAsync(userId);
@@ -286,50 +291,100 @@ public class AdminController : Controller
 
         if (target.Id == admin.Id)
         {
-            TempData["ErrorMessage"] = "Kendi yönetici hesabınızı askıya alamazsınız.";
+            TempData["ErrorMessage"] = "Kendi yönetici hesabınızı pasif yapamazsınız.";
             return RedirectToAction(nameof(Index));
         }
 
-        bool isSuspending = target.IsActive;
-        if (isSuspending && string.IsNullOrWhiteSpace(reason))
+        var targetActive = makeActive ?? !target.IsActive;
+        if (target.IsActive == targetActive)
         {
-            TempData["ErrorMessage"] = "Hesabı askıya almak için gerekçe zorunludur.";
+            TempData["SuccessMessage"] = target.IsActive ? "Hesap zaten aktif." : "Hesap zaten pasif.";
             return RedirectToAction(nameof(Index));
         }
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        target.IsActive = !target.IsActive;
+        target.IsActive = targetActive;
         target.SuspensionReason = target.IsActive ? null : trimmedReason;
         target.SuspendedAtUtc = target.IsActive ? null : DateTime.UtcNow;
         await _userManager.UpdateSecurityStampAsync(target);
         await _userManager.UpdateAsync(target);
 
-        await _audit.LogAsync(admin.Id, admin.Email!, "ApplicationUser", target.Id, target.IsActive ? "Reactivate" : "Suspend", trimmedReason);
-        TempData["SuccessMessage"] = target.IsActive ? "Hesap yeniden aktifleştirildi." : "Hesap askıya alındı.";
+        await _audit.LogAsync(admin.Id, admin.Email!, "ApplicationUser", target.Id, target.IsActive ? "Reactivate" : "Deactivate", trimmedReason);
+        TempData["SuccessMessage"] = target.IsActive ? "Hesap yeniden aktifleştirildi." : "Hesap pasif duruma alındı.";
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddCategory(string name, string slug, string? iconClass, string? description)
+    public async Task<IActionResult> AddCategory(string name, string? slug, int? parentCategoryId, string? iconClass, string? description)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(slug))
+        if (string.IsNullOrWhiteSpace(name))
         {
-            TempData["ErrorMessage"] = "Kategori adı ve slug zorunludur.";
+            TempData["ErrorMessage"] = "Kategori adı zorunludur.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var cleanName = name.Trim();
+        var cleanSlug = string.IsNullOrWhiteSpace(slug)
+            ? SellerController.GenerateSlug(cleanName)
+            : SellerController.GenerateSlug(slug);
+
+        var exists = await _db.ProductCategories.AnyAsync(c =>
+            c.Slug == cleanSlug || c.Name.ToLower() == cleanName.ToLower());
+        if (exists)
+        {
+            TempData["ErrorMessage"] = $"'{cleanName}' kategorisi zaten mevcut.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (parentCategoryId.HasValue && !await _db.ProductCategories.AnyAsync(c => c.Id == parentCategoryId.Value && c.ParentCategoryId == null))
+        {
+            TempData["ErrorMessage"] = "Seçilen üst kategori bulunamadı.";
             return RedirectToAction(nameof(Index));
         }
 
         _db.ProductCategories.Add(new ProductCategory
         {
-            Name = name.Trim(),
-            Slug = slug.Trim().ToLowerInvariant(),
+            ParentCategoryId = parentCategoryId,
+            Name = cleanName,
+            Slug = cleanSlug,
             IconClass = string.IsNullOrWhiteSpace(iconClass) ? "bi-box-seam" : iconClass.Trim(),
             Description = description?.Trim(),
             IsActive = true,
-            DisplayOrder = await _db.ProductCategories.CountAsync() + 1
+            DisplayOrder = await _db.ProductCategories.CountAsync(c => c.ParentCategoryId == parentCategoryId) + 1
         });
+
+        try
+        {
+            await _db.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"'{cleanName}' kategorisi eklendi.";
+        }
+        catch (DbUpdateException)
+        {
+            TempData["ErrorMessage"] = "Bu kategori zaten kayıtlı.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleCategoryActive(int categoryId, bool? makeActive)
+    {
+        var category = await _db.ProductCategories.FindAsync(categoryId);
+        if (category is null) return NotFound();
+
+        var targetActive = makeActive ?? !category.IsActive;
+        if (category.IsActive == targetActive)
+        {
+            TempData["SuccessMessage"] = category.IsActive ? $"'{category.Name}' kategorisi zaten aktif." : $"'{category.Name}' kategorisi zaten pasif.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        category.IsActive = targetActive;
         await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = "Kategori eklendi.";
+        TempData["SuccessMessage"] = category.IsActive
+            ? $"'{category.Name}' kategorisi aktifleştirildi."
+            : $"'{category.Name}' kategorisi pasif duruma alındı. Mevcut ürünler korunur.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -343,14 +398,53 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var cleanName = name.Trim();
+        var cleanSymbol = symbol.Trim().ToLowerInvariant();
+        var exists = await _db.MeasurementUnits.AnyAsync(u =>
+            u.Symbol.ToLower() == cleanSymbol || u.Name.ToLower() == cleanName.ToLower());
+        if (exists)
+        {
+            TempData["ErrorMessage"] = $"'{cleanName} ({cleanSymbol})' birimi zaten mevcut.";
+            return RedirectToAction(nameof(Index));
+        }
+
         _db.MeasurementUnits.Add(new MeasurementUnit
         {
-            Name = name.Trim(),
-            Symbol = symbol.Trim().ToLowerInvariant(),
+            Name = cleanName,
+            Symbol = cleanSymbol,
             IsActive = true
         });
+        try
+        {
+            await _db.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"'{cleanName} ({cleanSymbol})' ölçü birimi eklendi.";
+        }
+        catch (DbUpdateException)
+        {
+            TempData["ErrorMessage"] = "Bu ölçü birimi zaten kayıtlı.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleUnitActive(int unitId, bool? makeActive)
+    {
+        var unit = await _db.MeasurementUnits.FindAsync(unitId);
+        if (unit is null) return NotFound();
+
+        var targetActive = makeActive ?? !unit.IsActive;
+        if (unit.IsActive == targetActive)
+        {
+            TempData["SuccessMessage"] = unit.IsActive ? $"'{unit.Name}' birimi zaten aktif." : $"'{unit.Name}' birimi zaten pasif.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        unit.IsActive = targetActive;
         await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = "Ölçü birimi eklendi.";
+        TempData["SuccessMessage"] = unit.IsActive
+            ? $"'{unit.Name}' birimi aktifleştirildi."
+            : $"'{unit.Name}' birimi pasif duruma alındı. Mevcut ürünler korunur.";
         return RedirectToAction(nameof(Index));
     }
 

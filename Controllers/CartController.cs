@@ -64,7 +64,7 @@ public class CartController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Add(int campaignId, int quantity, int deliveryAddressId, bool payImmediately = false)
+    public async Task<IActionResult> Add(int campaignId, int quantity, int deliveryAddressId, bool payImmediately = false, string submitMode = "cart")
     {
         var biz = await GetCurrentBusinessAsync();
         if (biz is null)
@@ -119,6 +119,30 @@ public class CartController : Controller
         var phase = _discountService.GetCampaignPhase(campaign, DateTime.UtcNow);
         if (phase != CampaignPhase.Day1)
             payImmediately = true;
+
+        // Direct actions remove unnecessary detour through Sepetim
+        if (string.Equals(submitMode, "payNow", StringComparison.OrdinalIgnoreCase))
+        {
+            var payResult = await _orderPaymentService.CreateImmediateOrderForPaymentAsync(campaignId, biz.Id, address.Id, quantity);
+            if (!payResult.Success)
+            {
+                TempData["ErrorMessage"] = payResult.Message;
+                return RedirectToAction("Details", "Campaign", new { id = campaignId });
+            }
+            return RedirectToAction("Pay", "Checkout", new { orderId = payResult.EntityId });
+        }
+
+        if (string.Equals(submitMode, "reserveNow", StringComparison.OrdinalIgnoreCase))
+        {
+            var reserveResult = await _orderPaymentService.CreateUnpaidBookingAsync(campaignId, biz.Id, address.Id, quantity);
+            if (!reserveResult.Success)
+            {
+                TempData["ErrorMessage"] = reserveResult.Message;
+                return RedirectToAction("Details", "Campaign", new { id = campaignId });
+            }
+            TempData["SuccessMessage"] = reserveResult.Message;
+            return RedirectToAction("Index", "Buyer");
+        }
 
         var existingItem = await _db.CartItems.FirstOrDefaultAsync(ci => ci.BusinessProfileId == biz.Id && ci.CampaignId == campaignId);
         if (existingItem is not null)

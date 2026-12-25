@@ -113,15 +113,15 @@
                                 }
                             </div>
                         }
-                        <form asp-action="ReviewVerification" method="post" class="d-flex flex-wrap gap-1 mt-2 js-review-form" data-confirm="İşletme doğrulama kararını kaydetmek istiyor musunuz?">
+                        <form asp-action="ReviewVerification" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="İşletme doğrulama kararını kaydetmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="businessProfileId" value="@b.Id" />
-                            <select name="status" class="form-select form-select-sm js-review-status" style="max-width:140px;">
+                            <select name="status" class="form-select form-select-sm" style="max-width:140px;">
                                 <option value="Approved">Onayla</option>
                                 <option value="Rejected">Reddet</option>
                                 <option value="MoreInformationRequired">Ek Bilgi</option>
                             </select>
-                            <input type="text" name="reason" class="form-control form-control-sm flex-fill js-review-reason" style="min-width:140px;" placeholder="Gerekçe (onay için isteğe bağlı)..." />
+                            <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Not (isteğe bağlı)..." />
                             <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
                         </form>
                     </div>
@@ -158,15 +158,15 @@
                         {
                             <div class="text-muted">@a.ApplicationNote</div>
                         }
-                        <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2 js-review-form" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
+                        <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="applicationId" value="@a.Id" />
-                            <select name="status" class="form-select form-select-sm js-review-status" style="max-width:140px;">
+                            <select name="status" class="form-select form-select-sm" style="max-width:140px;">
                                 <option value="Approved">Onayla</option>
                                 <option value="Rejected">Reddet</option>
                                 <option value="MoreInformationRequired">Ek Bilgi</option>
                             </select>
-                            <input type="text" name="reason" class="form-control form-control-sm flex-fill js-review-reason" style="min-width:140px;" placeholder="Gerekçe (onay için isteğe bağlı)..." />
+                            <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Not (isteğe bağlı)..." />
                             <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
                         </form>
                     </div>
@@ -229,7 +229,7 @@
                                     <form asp-action="CancelCampaign" method="post" class="d-flex gap-1" data-confirm="Kampanya iptal edilip ödenmiş siparişlere tam iade kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="campaignId" value="@c.Id" />
-                                        <input type="text" name="reason" class="form-control form-control-sm" style="width:120px;" placeholder="İptal nedeni" required />
+                                        <input type="text" name="reason" class="form-control form-control-sm" style="width:130px;" placeholder="Not (isteğe bağlı)" />
                                         <button type="submit" class="btn btn-sm btn-outline-danger py-0">İptal Et</button>
                                     </form>
                                 }
@@ -264,7 +264,7 @@
                     <form asp-action="ReleasePayment" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Ödeme aktarım kaydını tamamlamak istiyor musunuz? Bu işlem geri alınamaz.">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="paymentId" value="@p.Id" />
-                        <input type="text" name="reason" class="form-control form-control-sm flex-fill" placeholder="Aktarım gerekçesi" required />
+                        <input type="text" name="reason" class="form-control form-control-sm flex-fill" placeholder="Not (isteğe bağlı)" />
                         <button type="submit" class="btn btn-sm btn-success">Aktar</button>
                     </form>
                 </div>
@@ -317,7 +317,7 @@
                                 <input type="text" name="partialRefundAmount" class="form-control form-control-sm" placeholder="Kısmi ₺" />
                             </div>
                             <div class="col-md-4">
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Karar notu" required />
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Not (isteğe bağlı)" />
                             </div>
                             <div class="col-12 mt-1">
                                 <button type="submit" class="btn btn-sm btn-bb w-100">Kararı Kaydet</button>
@@ -335,23 +335,39 @@
     <div class="col-lg-6">
         <div class="bb-card p-3">
             <h5 class="fw-bold mb-1">Hesap Yönetimi</h5>
-            <p class="small text-muted mb-3">Askıya alınan hesaplar giriş yapamaz ve mevcut oturumları geçersiz kılınır. Tüm geçmiş kayıtlar korunur.</p>
+            <p class="small text-muted mb-3">Pasif yapılan hesapların giriş ve işlem yetkisi geçici olarak kapatılır; tüm geçmiş kayıtlar korunur.</p>
+            @{ var currentAdminEmail = User.Identity?.Name; }
             <div class="d-flex flex-column gap-2">
                 @foreach (var u in users)
                 {
+                    bool isSelf = string.Equals(u.Email, currentAdminEmail, StringComparison.OrdinalIgnoreCase);
                     <div class="border rounded p-2 small">
                         <div class="d-flex justify-content-between align-items-center gap-2">
                             <span class="text-truncate"><strong>@u.Email</strong> (@u.FullName)</span>
-                            <span class="badge @(u.IsActive ? "bg-success" : "bg-danger")">@(u.IsActive ? "Aktif" : "Askıda")</span>
+                            @if (isSelf)
+                            {
+                                <span class="badge bg-dark">Aktif Yönetici</span>
+                            }
+                            else
+                            {
+                                <span class="badge @(u.IsActive ? "bg-success" : "bg-danger")">@(u.IsActive ? "Aktif" : "Pasif")</span>
+                            }
                         </div>
-                        <form asp-action="ToggleUserActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Kullanıcı hesap durumunu değiştirmek istiyor musunuz?">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="userId" value="@u.Id" />
-                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="@(u.IsActive ? "Askıya alma gerekçesi..." : "Aktifleştirme notu (isteğe bağlı)...")" @(u.IsActive ? "required" : "") />
-                            <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
-                                @(u.IsActive ? "Askıya Al" : "Aktifleştir")
-                            </button>
-                        </form>
+                        @if (!isSelf)
+                        {
+                            <form asp-action="ToggleUserActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Kullanıcı hesap durumunu değiştirmek istiyor musunuz?">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="userId" value="@u.Id" />
+                                <input type="hidden" name="makeActive" value="@((!u.IsActive).ToString().ToLowerInvariant())" />
+                                @if (u.IsActive)
+                                {
+                                    <input type="text" name="reason" class="form-control form-control-sm" placeholder="Not (isteğe bağlı)..." />
+                                }
+                                <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
+                                    @(u.IsActive ? "Pasif Yap" : "Aktifleştir")
+                                </button>
+                            </form>
+                        }
                     </div>
                 }
             </div>
@@ -373,7 +389,11 @@
                         <form asp-action="ToggleProductActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Ürün durumunu değiştirmek istiyor musunuz?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="productId" value="@p.Id" />
-                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Gerekçe..." required />
+                            <input type="hidden" name="makeActive" value="@((!p.IsActive).ToString().ToLowerInvariant())" />
+                            @if (p.IsActive)
+                            {
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Not (isteğe bağlı)..." />
+                            }
                             <button type="submit" class="btn btn-sm @(p.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
                                 @(p.IsActive ? "Pasif Yap" : "Aktifleştir")
                             </button>
@@ -387,22 +407,76 @@
 
 <!-- Categories & Units -->
 <div class="row g-4 mb-4 align-items-start">
-    <div class="col-lg-6">
+    <div class="col-lg-7">
         <div class="bb-card p-3">
-            <h5 class="fw-bold mb-2">Kategoriler</h5>
-            <div class="small mb-2">@string.Join(", ", categories.Select(c => c.Name))</div>
+            <h5 class="fw-bold mb-2">Kategoriler ve Alt Kategoriler</h5>
+            <div class="d-flex flex-column gap-1 small mb-3" style="max-height:240px;overflow-y:auto;">
+                @foreach (var cat in categories)
+                {
+                    <div class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
+                        <span>
+                            @if (cat.ParentCategory is not null)
+                            {
+                                <span class="text-muted">@cat.ParentCategory.Name /</span>
+                            }
+                            <strong class="@(cat.ParentCategory is null ? "" : "fw-semibold")">@cat.Name</strong>
+                            @if (!cat.IsActive)
+                            {
+                                <span class="badge bg-secondary ms-1">Pasif</span>
+                            }
+                        </span>
+                        <form asp-action="ToggleCategoryActive" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="categoryId" value="@cat.Id" />
+                            <input type="hidden" name="makeActive" value="@((!cat.IsActive).ToString().ToLowerInvariant())" />
+                            <button type="submit" class="btn btn-sm @(cat.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
+                                @(cat.IsActive ? "Pasif Yap" : "Aktifleştir")
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
             <form asp-action="AddCategory" method="post" class="row g-1">
                 @Html.AntiForgeryToken()
-                <div class="col-5"><input name="name" class="form-control form-control-sm" placeholder="Kategori adı" required /></div>
-                <div class="col-4"><input name="slug" class="form-control form-control-sm" placeholder="slug-adi" required /></div>
-                <div class="col-3"><button type="submit" class="btn btn-sm btn-bb w-100">Ekle</button></div>
+                <div class="col-md-5">
+                    <select name="parentCategoryId" class="form-select form-select-sm">
+                        <option value="">Ana Kategori</option>
+                        @foreach (var p in categories.Where(c => c.ParentCategoryId == null && c.IsActive))
+                        {
+                            <option value="@p.Id">Alt: @p.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-5"><input name="name" class="form-control form-control-sm" placeholder="Kategori adı" required /></div>
+                <div class="col-md-2"><button type="submit" class="btn btn-sm btn-bb w-100">Ekle</button></div>
             </form>
         </div>
     </div>
-    <div class="col-lg-6">
+    <div class="col-lg-5">
         <div class="bb-card p-3">
             <h5 class="fw-bold mb-2">Ölçü Birimleri</h5>
-            <div class="small mb-2">@string.Join(", ", units.Select(u => $"{u.Name} ({u.Symbol})"))</div>
+            <div class="d-flex flex-column gap-1 small mb-3" style="max-height:240px;overflow-y:auto;">
+                @foreach (var u in units)
+                {
+                    <div class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
+                        <span>
+                            <strong>@u.Name</strong> <span class="text-muted">(@u.Symbol)</span>
+                            @if (!u.IsActive)
+                            {
+                                <span class="badge bg-secondary ms-1">Pasif</span>
+                            }
+                        </span>
+                        <form asp-action="ToggleUnitActive" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="unitId" value="@u.Id" />
+                            <input type="hidden" name="makeActive" value="@((!u.IsActive).ToString().ToLowerInvariant())" />
+                            <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
+                                @(u.IsActive ? "Pasif Yap" : "Aktifleştir")
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
             <form asp-action="AddUnit" method="post" class="row g-1">
                 @Html.AntiForgeryToken()
                 <div class="col-5"><input name="name" class="form-control form-control-sm" placeholder="Birim adı" required /></div>
@@ -475,24 +549,12 @@
 @section Scripts {
     <script>
         (function () {
-            document.querySelectorAll('.js-review-form').forEach(function (form) {
-                var sel = form.querySelector('.js-review-status');
-                var input = form.querySelector('.js-review-reason');
-                if (!sel || !input) return;
-                function sync() {
-                    var needsReason = sel.value !== 'Approved';
-                    input.required = needsReason;
-                    input.placeholder = needsReason ? 'Gerekçe zorunludur...' : 'Gerekçe (onay için isteğe bağlı)...';
-                }
-                sel.addEventListener('change', sync);
-                sync();
-            });
-
             // AJAX POST toggle for IsFeatured (anti-forgery protected, no page reload)
             document.querySelectorAll('.js-featured-form').forEach(function (form) {
                 form.addEventListener('submit', async function (e) {
                     e.preventDefault();
                     var btn = form.querySelector('.js-featured-btn');
+                    if (btn && btn.disabled) return;
                     if (btn) btn.disabled = true;
                     try {
                         var resp = await fetch('@Url.Action("ToggleFeaturedAjax", "Admin")', {

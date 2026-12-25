@@ -89,10 +89,103 @@ public class SellerController : Controller
             .OrderByDescending(p => p.CreatedAtUtc)
             .ToListAsync();
 
-        ViewBag.Categories = await _db.ProductCategories.Where(c => c.IsActive).OrderBy(c => c.DisplayOrder).ToListAsync();
+        ViewBag.Categories = await _db.ProductCategories
+            .Include(c => c.ParentCategory)
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.ParentCategory != null ? c.ParentCategory.DisplayOrder : c.DisplayOrder)
+            .ThenBy(c => c.ParentCategoryId.HasValue)
+            .ThenBy(c => c.Name)
+            .ToListAsync();
+        ViewBag.ParentCategories = await _db.ProductCategories
+            .Where(c => c.IsActive && c.ParentCategoryId == null)
+            .OrderBy(c => c.DisplayOrder)
+            .ToListAsync();
         ViewBag.Units = await _db.MeasurementUnits.Where(u => u.IsActive).OrderBy(u => u.Name).ToListAsync();
         ViewBag.Business = biz;
         return View(products);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddSubcategory(int parentCategoryId, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            TempData["ErrorMessage"] = "Alt kategori adı zorunludur.";
+            return RedirectToAction(nameof(Products));
+        }
+
+        var parent = await _db.ProductCategories.FirstOrDefaultAsync(c => c.Id == parentCategoryId && c.ParentCategoryId == null && c.IsActive);
+        if (parent is null)
+        {
+            TempData["ErrorMessage"] = "Lütfen geçerli bir ana kategori seçiniz.";
+            return RedirectToAction(nameof(Products));
+        }
+
+        var cleanName = name.Trim();
+        var cleanSlug = GenerateSlug(cleanName);
+        var exists = await _db.ProductCategories.AnyAsync(c =>
+            c.Slug == cleanSlug || c.Name.ToLower() == cleanName.ToLower());
+        if (exists)
+        {
+            TempData["ErrorMessage"] = $"'{cleanName}' kategorisi zaten mevcut.";
+            return RedirectToAction(nameof(Products));
+        }
+
+        _db.ProductCategories.Add(new ProductCategory
+        {
+            ParentCategoryId = parent.Id,
+            Name = cleanName,
+            Slug = cleanSlug,
+            IconClass = parent.IconClass,
+            IsActive = true,
+            DisplayOrder = await _db.ProductCategories.CountAsync(c => c.ParentCategoryId == parent.Id) + 1
+        });
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"'{cleanName}' alt kategorisi eklendi.";
+        return RedirectToAction(nameof(Products));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddUnit(string name, string symbol)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(symbol))
+        {
+            TempData["ErrorMessage"] = "Birim adı ve sembolü zorunludur.";
+            return RedirectToAction(nameof(Products));
+        }
+
+        var cleanName = name.Trim();
+        var cleanSymbol = symbol.Trim().ToLowerInvariant();
+        var exists = await _db.MeasurementUnits.AnyAsync(u =>
+            u.Symbol.ToLower() == cleanSymbol || u.Name.ToLower() == cleanName.ToLower());
+        if (exists)
+        {
+            TempData["ErrorMessage"] = $"'{cleanName} ({cleanSymbol})' birimi zaten mevcut.";
+            return RedirectToAction(nameof(Products));
+        }
+
+        _db.MeasurementUnits.Add(new MeasurementUnit
+        {
+            Name = cleanName,
+            Symbol = cleanSymbol,
+            IsActive = true
+        });
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"'{cleanName} ({cleanSymbol})' birimi eklendi.";
+        return RedirectToAction(nameof(Products));
+    }
+
+    public static string GenerateSlug(string text)
+    {
+        var s = text.Trim().ToLowerInvariant()
+            .Replace('ç', 'c').Replace('ğ', 'g').Replace('ı', 'i')
+            .Replace('ö', 'o').Replace('ş', 's').Replace('ü', 'u');
+        var chars = s.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray();
+        var raw = new string(chars);
+        while (raw.Contains("--")) raw = raw.Replace("--", "-");
+        return raw.Trim('-');
     }
 
     [HttpPost]
@@ -229,7 +322,8 @@ public class SellerController : Controller
         int finalWindowMinutes,
         int tier1Volume, decimal tier1Discount,
         int? tier2Volume, decimal? tier2Discount,
-        int? tier3Volume, decimal? tier3Discount)
+        int? tier3Volume, decimal? tier3Discount,
+        bool publishNow = true)
     {
         var biz = await GetApprovedSellerBusinessAsync();
         if (biz is null || biz.VerificationStatus != VerificationStatus.Approved || !biz.User.IsActive)
@@ -275,6 +369,14 @@ public class SellerController : Controller
         }
 
         var startUtc = TurkeyTimeHelper.IstanbulToUtc(startTimeIstanbul);
+        var now = DateTime.UtcNow;
+        var initialStatus = CampaignStatus.Draft;
+        DateTime? publishedAtUtc = null;
+        if (publishNow)
+        {
+            publishedAtUtc = now;
+            initialStatus = startUtc > now.AddMinutes(2) ? CampaignStatus.Scheduled : CampaignStatus.Active;
+        }
 
         var campaign = new Campaign
         {
@@ -292,8 +394,9 @@ public class SellerController : Controller
             StartTimeUtc = startUtc,
             DurationDays = durationDays,
             FinalWindowMinutes = finalWindowMinutes,
-            Status = CampaignStatus.Draft,
-            CreatedAtUtc = DateTime.UtcNow,
+            Status = initialStatus,
+            PublishedAtUtc = publishedAtUtc,
+            CreatedAtUtc = now,
             DiscountTiers = tiers.Select(t => new CampaignDiscountTier
             {
                 RequiredVolume = t.Volume,
@@ -304,7 +407,9 @@ public class SellerController : Controller
         _db.Campaigns.Add(campaign);
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = "Kampanya taslak olarak oluşturuldu. Kontrol ettikten sonra yayınlayabilirsiniz.";
+        TempData["SuccessMessage"] = publishNow
+            ? $"Kampanya oluşturuldu ve yayınlandı. Durum: {campaign.Status.ToTurkishLabel()}."
+            : "Kampanya taslak olarak oluşturuldu. Kontrol ettikten sonra yayınlayabilirsiniz.";
         return RedirectToAction(nameof(Index));
     }
 

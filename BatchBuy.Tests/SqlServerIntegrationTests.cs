@@ -322,4 +322,166 @@ public class SqlServerIntegrationTests
         Assert.Equal("Caferağa Mah.", reloaded.BusinessProfile.Addresses.First().Neighborhood);
         Assert.Equal("Arka yükleme kapısı", reloaded.BusinessProfile.Addresses.First().FullAddress);
     }
+
+    [Fact]
+    public async Task CategoryHierarchy_ParentQuery_AndAutoReleasePayment_WorkOnSqlServer()
+    {
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var parent = new ProductCategory
+        {
+            Name = $"Parent {suffix}",
+            Slug = $"parent-{suffix}",
+            IconClass = "bi-box-seam",
+            IsActive = true,
+            DisplayOrder = 1
+        };
+        db.ProductCategories.Add(parent);
+        await db.SaveChangesAsync();
+
+        var child = new ProductCategory
+        {
+            ParentCategoryId = parent.Id,
+            Name = $"Child {suffix}",
+            Slug = $"child-{suffix}",
+            IconClass = "bi-box-seam",
+            IsActive = true,
+            DisplayOrder = 1
+        };
+        db.ProductCategories.Add(child);
+        await db.SaveChangesAsync();
+
+        var user = new ApplicationUser
+        {
+            Id = $"auto-user-{suffix}",
+            UserName = $"auto_{suffix}@batchbuy.test",
+            NormalizedUserName = $"AUTO_{suffix}@BATCHBUY.TEST",
+            Email = $"auto_{suffix}@batchbuy.test",
+            NormalizedEmail = $"AUTO_{suffix}@BATCHBUY.TEST",
+            FullName = "Auto User",
+            OnboardingStatus = OnboardingStatus.Completed,
+            OnboardingCompletedAtUtc = DateTime.UtcNow,
+            IsActive = true
+        };
+        db.Users.Add(user);
+
+        var biz = new BusinessProfile
+        {
+            UserId = user.Id,
+            CompanyName = $"Auto Biz {suffix}",
+            BusinessType = "Kafe",
+            ContactPersonName = user.FullName,
+            BusinessEmail = user.Email,
+            BusinessPhone = "05550001122",
+            MainAddress = "Test Mah. No:5",
+            VerificationStatus = VerificationStatus.Approved,
+            VerificationReviewedAtUtc = DateTime.UtcNow
+        };
+        db.BusinessProfiles.Add(biz);
+        await db.SaveChangesAsync();
+
+        var unit = await db.MeasurementUnits.FirstOrDefaultAsync();
+        if (unit is null)
+        {
+            unit = new MeasurementUnit { Name = $"Unit{suffix}", Symbol = $"u{suffix[..4]}", IsActive = true };
+            db.MeasurementUnits.Add(unit);
+            await db.SaveChangesAsync();
+        }
+
+        var product = new Product
+        {
+            SellerBusinessProfileId = biz.Id,
+            CategoryId = child.Id,
+            MeasurementUnitId = unit.Id,
+            Name = $"Child Product {suffix}",
+            Description = "Subcategory test product",
+            ReferenceUnitPrice = 200m,
+            IsActive = true
+        };
+        db.Products.Add(product);
+        await db.SaveChangesAsync();
+
+        var campaign = new Campaign
+        {
+            SellerBusinessProfileId = biz.Id,
+            ProductId = product.Id,
+            MeasurementUnitId = unit.Id,
+            Title = $"Child Campaign {suffix}",
+            Description = "Parent filter test",
+            CampaignUnitPrice = 200m,
+            AvailableStock = 100,
+            MinPurchaseQuantity = 10,
+            BaseDiscount = 5m,
+            StartTimeUtc = DateTime.UtcNow.AddHours(-1),
+            DurationDays = 4,
+            FinalWindowMinutes = 60,
+            Status = CampaignStatus.Active
+        };
+        db.Campaigns.Add(campaign);
+        await db.SaveChangesAsync();
+
+        // Filtering by parent category must match campaigns whose product is in a subcategory
+        var matched = await db.Campaigns
+            .AsNoTracking()
+            .Include(c => c.Product).ThenInclude(p => p.Category)
+            .AnyAsync(c => c.Id == campaign.Id && (c.Product.CategoryId == parent.Id || c.Product.Category.ParentCategoryId == parent.Id));
+        Assert.True(matched);
+
+        // Verify auto-release payment on Completed order without dispute
+        var addr = new BusinessAddress
+        {
+            BusinessProfileId = biz.Id,
+            Title = "Merkez",
+            City = "İstanbul",
+            District = "Kadıköy",
+            StreetLine = "Moda Cad.",
+            PostalCode = "34710",
+            NormalizedKey = CurrencyHelper.NormalizeAddressKey("İstanbul", "Kadıköy", "Moda Cad.", "34710"),
+            IsDefault = true,
+            IsActive = true
+        };
+        db.BusinessAddresses.Add(addr);
+        await db.SaveChangesAsync();
+
+        var order = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = biz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Merkez: Moda Cad., Kadıköy/İstanbul (34710)",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 10,
+            UnitPriceSnapshot = 200m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 1900m,
+            InitialAmountPaid = 1900m,
+            Status = OrderStatus.Shipped,
+            ShippedAtUtc = DateTime.UtcNow.AddDays(-8)
+        };
+        db.CampaignOrders.Add(order);
+        await db.SaveChangesAsync();
+
+        var payment = new Payment
+        {
+            CampaignOrderId = order.Id,
+            Amount = 1900m,
+            Status = PaymentStatus.PaidAndHeld,
+            SimulationReference = $"AUTO-{suffix}"
+        };
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync();
+
+        var discountService = new BatchBuy.Services.DiscountService();
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<BatchBuy.Services.CampaignLifecycleService>.Instance;
+        var lifecycle = new BatchBuy.Services.CampaignLifecycleService(db, discountService, logger);
+        var completedCount = await lifecycle.AutoCompleteShippedOrdersAsync(DateTime.UtcNow);
+        Assert.True(completedCount >= 1);
+
+        var refreshedOrder = await db.CampaignOrders.AsNoTracking().Include(o => o.Payments).FirstAsync(o => o.Id == order.Id);
+        Assert.Equal(OrderStatus.Completed, refreshedOrder.Status);
+        Assert.Equal(PaymentStatus.ReleasedToSeller, refreshedOrder.Payments.Single().Status);
+        Assert.Equal(1900m, refreshedOrder.Payments.Single().ReleasedAmount);
+    }
 }

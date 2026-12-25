@@ -20,7 +20,8 @@
                 <option value="">Tüm Kategoriler</option>
                 @foreach (var cat in Model.Categories)
                 {
-                    <option value="@cat.Id" selected="@(Model.CategoryId == cat.Id)">@cat.Name</option>
+                    var label = cat.ParentCategory is not null ? $"{cat.ParentCategory.Name} / {cat.Name}" : cat.Name;
+                    <option value="@cat.Id" selected="@(Model.CategoryId == cat.Id)">@label</option>
                 }
             </select>
         </div>

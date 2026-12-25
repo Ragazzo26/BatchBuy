@@ -22,6 +22,7 @@
     @{
         int unreadCount = 0;
         int cartCount = 0;
+        string? currentAvatarUrl = null;
         if (User.Identity?.IsAuthenticated == true)
         {
             var uid = UserManager.GetUserId(User);
@@ -31,6 +32,12 @@
                 cartCount = await DbContext.CartItems
                     .AsNoTracking()
                     .CountAsync(ci => ci.BusinessProfile.UserId == uid);
+                var photoName = await DbContext.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == uid)
+                    .Select(u => u.ProfilePhotoFileName)
+                    .FirstOrDefaultAsync();
+                currentAvatarUrl = ImageHelper.GetProfilePhotoUrl(photoName);
             }
         }
     }
@@ -71,8 +78,16 @@
                         }
                         <span class="sp-topbar-sep"></span>
                         <div class="dropdown d-inline">
-                            <button class="sp-top-link dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>Hesabım
+                            <button class="sp-top-link dropdown-toggle fw-semibold d-inline-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                @if (!string.IsNullOrEmpty(currentAvatarUrl))
+                                {
+                                    <img src="@currentAvatarUrl" alt="" width="20" height="20" class="rounded-circle me-1" style="object-fit:cover;" />
+                                }
+                                else
+                                {
+                                    <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
+                                }
+                                Hesabım
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                 <li><a class="dropdown-item" asp-controller="Business" asp-action="Profile"><i class="bi bi-building me-2" aria-hidden="true"></i>İşletme Profilim</a></li>
@@ -167,9 +182,11 @@
             <div class="row g-4">
                 <div class="col-md-5">
                     <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:36px;width:auto;object-fit:contain;" class="mb-2" />
-                    <p class="small mb-2">İşletmeler için süreli B2B toplu satın alma pazaryeri. Tüm birim fiyatlar KDV ve tedarikçi teslimatı dahildir.</p>
+                    <p class="small mb-2">
+                        BatchBuy, işletmelerin toplu satın alma süreçlerini daha verimli, şeffaf ve kolay yönetilebilir hale getiren B2B pazaryeri platformudur.
+                    </p>
                     <p class="small mb-0 text-muted">
-                        Gerçek ödeme sağlayıcısı entegre edilene kadar çevrim içi tahsilat işlemleri devre dışıdır veya yalnızca test ortamında çalışır.
+                        Alıcıları ve tedarikçileri bir araya getirerek ürün keşfi, teklif değerlendirme ve sipariş süreçlerini tek bir platform üzerinden yönetmelerini sağlar.
                     </p>
                 </div>
                 <div class="col-md-3">

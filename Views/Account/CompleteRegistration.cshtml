@@ -133,8 +133,8 @@
                                 <span asp-validation-for="BusinessType" class="text-danger small"></span>
                             </div>
                             <div class="col-sm-6">
-                                <label asp-for="BusinessPhone" class="form-label small fw-semibold"></label>
-                                <input asp-for="BusinessPhone" class="form-control" placeholder="0212 xxx xx xx" />
+                                <label asp-for="BusinessPhone" class="form-label small fw-semibold">İşletme Telefonu (İsteğe Bağlı)</label>
+                                <input asp-for="BusinessPhone" class="form-control" placeholder="Boşsa kişisel telefon kullanılır" />
                                 <span asp-validation-for="BusinessPhone" class="text-danger small"></span>
                             </div>
                             <div class="col-sm-6">
@@ -172,15 +172,10 @@
                                 <input asp-for="AddressTitle" class="form-control" placeholder="Örn: Merkez Şube, Mağaza, Depo" />
                                 <span asp-validation-for="AddressTitle" class="text-danger small"></span>
                             </div>
-                            <div class="col-sm-6">
-                                <label asp-for="RecipientName" class="form-label small fw-semibold"></label>
-                                <input asp-for="RecipientName" class="form-control" />
+                            <div class="col-12">
+                                <label asp-for="RecipientName" class="form-label small fw-semibold">Teslim Alacak Kişi</label>
+                                <input asp-for="RecipientName" class="form-control" placeholder="Boşsa ad soyad kullanılır" />
                                 <span asp-validation-for="RecipientName" class="text-danger small"></span>
-                            </div>
-                            <div class="col-sm-6">
-                                <label asp-for="RecipientPhone" class="form-label small fw-semibold"></label>
-                                <input asp-for="RecipientPhone" class="form-control" placeholder="05xx xxx xx xx" />
-                                <span asp-validation-for="RecipientPhone" class="text-danger small"></span>
                             </div>
                             <div class="col-sm-6">
                                 <label asp-for="City" class="form-label small fw-semibold"></label>

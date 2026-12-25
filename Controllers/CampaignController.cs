@@ -35,7 +35,14 @@ public class CampaignController : Controller
         await _lifecycleService.ProcessAllAsync();
 
         var now = DateTime.UtcNow;
-        var categories = await _db.ProductCategories.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.DisplayOrder).ToListAsync();
+        var categories = await _db.ProductCategories
+            .AsNoTracking()
+            .Include(c => c.ParentCategory)
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.ParentCategory != null ? c.ParentCategory.DisplayOrder : c.DisplayOrder)
+            .ThenBy(c => c.ParentCategoryId.HasValue)
+            .ThenBy(c => c.Name)
+            .ToListAsync();
         var suppliers = await _db.Campaigns
             .AsNoTracking()
             .Where(c => c.Status == CampaignStatus.Active || c.Status == CampaignStatus.Scheduled)
@@ -64,7 +71,7 @@ public class CampaignController : Controller
         }
 
         if (categoryId.HasValue)
-            query = query.Where(c => c.Product.CategoryId == categoryId.Value);
+            query = query.Where(c => c.Product.CategoryId == categoryId.Value || c.Product.Category.ParentCategoryId == categoryId.Value);
 
         if (supplierId.HasValue)
             query = query.Where(c => c.SellerBusinessProfileId == supplierId.Value);

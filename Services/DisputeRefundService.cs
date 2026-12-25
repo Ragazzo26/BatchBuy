@@ -23,11 +23,10 @@ public class DisputeRefundService
         string actorEmail,
         bool isAdmin,
         int? sellerBusinessProfileId,
-        string reason,
+        string? reason,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-            return new OperationResult(false, "İptal gerekçesi zorunludur.");
+        var effectiveReason = string.IsNullOrWhiteSpace(reason) ? "İptal edildi." : reason.Trim();
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         try
@@ -65,7 +64,7 @@ public class DisputeRefundService
             var now = DateTime.UtcNow;
             campaign.Status = CampaignStatus.Cancelled;
             campaign.CancelledAtUtc = now;
-            campaign.CancellationReason = reason.Trim();
+            campaign.CancellationReason = effectiveReason;
             campaign.UpdatedAtUtc = now;
 
             foreach (var order in campaign.Orders)
@@ -74,12 +73,12 @@ public class DisputeRefundService
                 {
                     order.Status = OrderStatus.Cancelled;
                     order.CancelledAtUtc = now;
-                    order.CancellationReason = reason.Trim();
+                    order.CancellationReason = effectiveReason;
                     order.UpdatedAtUtc = now;
                 }
                 else if (order.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Completed or OrderStatus.Disputed)
                 {
-                    await IssueFullRefundInternalAsync(order, actorUserId, $"Kampanya iptali: {reason.Trim()}", now);
+                    await IssueFullRefundInternalAsync(order, actorUserId, $"Kampanya iptali: {effectiveReason}", now);
                 }
 
                 if (order.Status == OrderStatus.Cancelled)
@@ -89,7 +88,7 @@ public class DisputeRefundService
                         UserId = order.BusinessProfile.UserId,
                         Type = NotificationType.CampaignCancelled,
                         Title = "Kampanya İptal Edildi",
-                        Message = $"'{campaign.Title}' kampanyası iptal edildi. Gerekçe: {reason.Trim()}",
+                        Message = $"'{campaign.Title}' kampanyası iptal edildi.",
                         TargetUrl = "/Buyer",
                         CreatedAtUtc = now
                     });
@@ -100,7 +99,7 @@ public class DisputeRefundService
 
             if (isAdmin)
             {
-                await _audit.LogAsync(actorUserId, actorEmail, "Campaign", campaign.Id.ToString(), "CancelCampaign", reason.Trim());
+                await _audit.LogAsync(actorUserId, actorEmail, "Campaign", campaign.Id.ToString(), "CancelCampaign", string.IsNullOrWhiteSpace(reason) ? null : reason.Trim());
             }
 
             await tx.CommitAsync(ct);
@@ -117,11 +116,10 @@ public class DisputeRefundService
         int paymentId,
         string adminUserId,
         string adminEmail,
-        string reason,
+        string? reason,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-            return new OperationResult(false, "Aktarım gerekçesi zorunludur.");
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
 
         var payment = await _db.Payments
             .Include(p => p.CampaignOrder)
@@ -154,7 +152,7 @@ public class DisputeRefundService
         payment.ReleasedByUserId = adminUserId;
 
         await _db.SaveChangesAsync(ct);
-        await _audit.LogAsync(adminUserId, adminEmail, "Payment", payment.Id.ToString(), "ReleaseToSeller", reason.Trim(), $"Net: {CurrencyHelper.FormatTry(netRelease)}");
+        await _audit.LogAsync(adminUserId, adminEmail, "Payment", payment.Id.ToString(), "ReleaseToSeller", trimmedReason, $"Net: {CurrencyHelper.FormatTry(netRelease)}");
 
         return new OperationResult(true, $"Satıcıya {CurrencyHelper.FormatTry(netRelease)} tutarında ödeme aktarım kaydı tamamlandı.");
     }
@@ -165,11 +163,11 @@ public class DisputeRefundService
         string adminEmail,
         DisputeStatus resolution,
         decimal? partialRefundAmount,
-        string reason,
+        string? reason,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-            return new OperationResult(false, "Karar gerekçesi zorunludur.");
+        var effectiveReason = string.IsNullOrWhiteSpace(reason) ? "Yönetici kararı." : reason.Trim();
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         try
@@ -217,7 +215,7 @@ public class DisputeRefundService
             }
             else if (resolution == DisputeStatus.ResolvedRefundToBuyer)
             {
-                var refunded = await IssueFullRefundInternalAsync(order, adminUserId, $"İtiraz kararı (Tam İade): {reason.Trim()}", now);
+                var refunded = await IssueFullRefundInternalAsync(order, adminUserId, $"İtiraz kararı (Tam İade): {effectiveReason}", now);
                 dispute.Status = DisputeStatus.ResolvedRefundToBuyer;
                 dispute.RefundAmount = refunded;
             }
@@ -244,7 +242,7 @@ public class DisputeRefundService
                 {
                     CampaignOrderId = order.Id,
                     Amount = requested,
-                    Reason = $"İtiraz kararı (Kısmi İade): {reason.Trim()}",
+                    Reason = $"İtiraz kararı (Kısmi İade): {effectiveReason}",
                     InitiatedByUserId = adminUserId,
                     Status = PaymentStatus.Refunded,
                     CreatedAtUtc = now,
@@ -267,7 +265,7 @@ public class DisputeRefundService
                 return new OperationResult(false, "Geçersiz itiraz çözüm seçeneği.");
             }
 
-            dispute.ResolutionNote = reason.Trim();
+            dispute.ResolutionNote = trimmedReason;
             dispute.ResolvedByUserId = adminUserId;
             dispute.ResolvedAtUtc = now;
 
@@ -292,7 +290,7 @@ public class DisputeRefundService
             });
 
             await _db.SaveChangesAsync(ct);
-            await _audit.LogAsync(adminUserId, adminEmail, "Dispute", dispute.Id.ToString(), $"Resolve:{dispute.Status}", reason.Trim(), dispute.RefundAmount.HasValue ? $"Refund: {CurrencyHelper.FormatTry(dispute.RefundAmount.Value)}" : null);
+            await _audit.LogAsync(adminUserId, adminEmail, "Dispute", dispute.Id.ToString(), $"Resolve:{dispute.Status}", trimmedReason, dispute.RefundAmount.HasValue ? $"Refund: {CurrencyHelper.FormatTry(dispute.RefundAmount.Value)}" : null);
             await tx.CommitAsync(ct);
 
             return new OperationResult(true, "İtiraz kararı kaydedildi.");

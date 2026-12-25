@@ -287,7 +287,11 @@ public class CampaignLifecycleService
             var heldPayment = order.Payments.FirstOrDefault(p => p.Status == PaymentStatus.PaidAndHeld);
             if (heldPayment is not null)
             {
-                heldPayment.Status = PaymentStatus.ReleasePending;
+                var completedCb = order.CashbackTransaction?.Status == CashbackStatus.Completed ? order.CashbackTransaction.Amount : 0m;
+                var net = Math.Max(0m, CurrencyHelper.RoundMoney(order.InitialAmountPaid - completedCb));
+                heldPayment.Status = PaymentStatus.ReleasedToSeller;
+                heldPayment.ReleasedAmount = net;
+                heldPayment.ReleasedAtUtc = now;
             }
 
             _db.Notifications.Add(new Notification

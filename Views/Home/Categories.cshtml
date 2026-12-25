@@ -5,25 +5,36 @@
 
 <div class="mb-3">
     <h2 class="bb-section-title mb-1">Kategoriler</h2>
-    <p class="text-muted small mb-0">İşletmenizin ihtiyacına göre ürün kategorisini seçerek aktif ve planlanmış kampanyaları inceleyin.</p>
+    <p class="text-muted small mb-0">İşletmenizin ihtiyacına göre ürün kategorisini veya alt kategoriyi seçerek kampanyaları inceleyin.</p>
 </div>
 
 <div class="row g-3">
     @foreach (var cat in Model)
     {
+        var totalProducts = cat.Products.Count(p => p.IsActive) + cat.SubCategories.Sum(sc => sc.Products.Count(p => p.IsActive));
         <div class="col-md-6 col-lg-4">
             <div class="bb-card h-100 d-flex flex-column overflow-hidden">
                 <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="d-block" style="aspect-ratio:16/9;background:#f7f4f0;overflow:hidden;">
                     <img src="@ImageHelper.GetCategoryImageUrl(cat.Slug)" alt="@cat.Name" width="480" height="270" loading="lazy" style="width:100%;height:100%;object-fit:cover;" />
                 </a>
                 <div class="p-3 d-flex flex-column flex-grow-1">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
                         <h5 class="fw-bold mb-0">@cat.Name</h5>
-                        <span class="badge bg-light text-dark border">@cat.Products.Count(p => p.IsActive) ürün</span>
+                        <span class="badge bg-light text-dark border">@totalProducts ürün</span>
                     </div>
-                    <p class="small text-muted flex-grow-1 mb-3">@cat.Description</p>
-                    <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="btn btn-sm btn-bb-outline align-self-start">
-                        Kampanyaları Gör <i class="bi bi-arrow-right ms-1"></i>
+                    @if (cat.SubCategories.Any())
+                    {
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            @foreach (var sub in cat.SubCategories.OrderBy(s => s.DisplayOrder).ThenBy(s => s.Name))
+                            {
+                                <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@sub.Id" class="badge bg-light text-dark border text-decoration-none fw-normal py-1 px-2">
+                                    @sub.Name
+                                </a>
+                            }
+                        </div>
+                    }
+                    <a asp-controller="Campaign" asp-action="Index" asp-route-categoryId="@cat.Id" class="btn btn-sm btn-bb-outline align-self-start mt-auto">
+                        Kampanyaları Gör
                     </a>
                 </div>
             </div>

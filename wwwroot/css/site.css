@@ -845,3 +845,21 @@ input[type="radio"] {
   height: 100%;
   object-fit: cover;
 }
+
+/* Fix symmetrical vertical alignment for dismissible alert close icons */
+.alert-dismissible {
+  padding-right: 2.75rem;
+}
+
+.alert-dismissible .btn-close {
+  position: absolute;
+  top: 50%;
+  right: 0.65rem;
+  transform: translateY(-50%);
+  padding: 0;
+  width: 2rem;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

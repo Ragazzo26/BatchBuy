@@ -132,6 +132,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.Slug).HasMaxLength(140).IsRequired();
             e.Property(x => x.Description).HasMaxLength(400);
             e.Property(x => x.IconClass).HasMaxLength(60).IsRequired();
+
+            e.HasOne(x => x.ParentCategory)
+                .WithMany(p => p.SubCategories)
+                .HasForeignKey(x => x.ParentCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // MeasurementUnit

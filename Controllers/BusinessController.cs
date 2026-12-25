@@ -163,12 +163,13 @@ public class BusinessController : Controller
                 MainAddress = model.MainAddress.Trim(),
                 TaxNumber = string.IsNullOrWhiteSpace(model.TaxNumber) ? null : model.TaxNumber.Trim(),
                 IntendedProductGroups = string.IsNullOrWhiteSpace(model.IntendedProductGroups) ? null : model.IntendedProductGroups.Trim(),
-                VerificationStatus = VerificationStatus.Pending,
+                VerificationStatus = VerificationStatus.Approved,
+                VerificationReviewedAtUtc = DateTime.UtcNow,
                 CreatedAtUtc = DateTime.UtcNow
             };
             _db.BusinessProfiles.Add(profile);
             await _db.SaveChangesAsync();
-            TempData["SuccessMessage"] = "İşletme profiliniz oluşturuldu ve doğrulama için yönetici onayına gönderildi.";
+            TempData["SuccessMessage"] = "İşletme profiliniz oluşturuldu. Kampanyalara hemen katılabilirsiniz.";
             return RedirectToAction(nameof(Profile), new { tab = "isletme" });
         }
 

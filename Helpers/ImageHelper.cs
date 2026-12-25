@@ -44,17 +44,22 @@ public static class ImageHelper
         return primary is null ? null : GetProductImageUrl(primary);
     }
 
-    public static string GetCategoryImageUrl(string? categorySlug)
+    public static string GetCategoryImageUrl(string? categorySlugOrName)
     {
-        return categorySlug?.ToLowerInvariant() switch
+        var key = BatchBuy.Controllers.SellerController.GenerateSlug(categorySlugOrName ?? string.Empty);
+        return key switch
         {
-            "kahve-ve-cay" => "/images/categories/cat-kahve-cay.jpg",
-            "firincilik-urunleri" => "/images/categories/cat-firincilik.jpg",
-            "gida-ve-kuru-malzemeler" => "/images/categories/cat-gida-kuru.jpg",
-            "ambalaj-urunleri" => "/images/categories/cat-ambalaj.jpg",
-            "sut-ve-sut-urunleri" => "/images/categories/cat-sut-urunleri.jpg",
-            "icecekler" => "/images/categories/cat-icecekler.svg",
-            _ => "/images/categories/cat-gida-kuru.jpg"
+            "gida" or "bakliyat-ve-kuru-gida" or "gida-ve-kuru-malzemeler" => "/images/categories/cat-gida-kuru.jpg",
+            "un-ve-firincilik" or "firincilik-urunleri" => "/images/categories/cat-firincilik.jpg",
+            "sut-ve-kahvaltilik" or "sut-ve-sut-urunleri" => "/images/categories/cat-sut-urunleri.jpg",
+            "icecek" or "kahve-ve-cay" => "/images/categories/cat-kahve-cay.jpg",
+            "su-ve-mesrubat" or "icecekler" => "/images/categories/cat-icecekler.svg",
+            "ambalaj" or "bardak-ve-servis-kaplari" or "koli-ve-paketleme" or "ambalaj-urunleri" => "/images/categories/cat-ambalaj.jpg",
+            "temizlik" or "temizlik-kimyasallari" or "kagit-ve-hijyen" => "/images/categories/cat-temizlik.jpg",
+            "ofis-ve-kirtasiye" or "ofis-sarf-malzemeleri" or "kirtasiye" => "/images/categories/cat-ofis.jpg",
+            "elektronik" or "is-yeri-cihazlari" or "sarf-ve-aksesuar" => "/images/categories/cat-elektronik.jpg",
+            "diger" or "genel-ticari-urunler" => "/images/categories/cat-diger.jpg",
+            _ => "/images/categories/cat-diger.jpg"
         };
     }
 

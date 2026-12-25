@@ -233,25 +233,24 @@
                                 }
                             </select>
                         </div>
-                        @if (phase == CampaignPhase.Day1)
+                        @if (phase != CampaignPhase.Day1)
                         {
                             <div class="col-12">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="payImmediately" value="true" id="payNowCheck" />
-                                    <label class="form-check-label small" for="payNowCheck">Doğrudan temel indirimle ödeme yapmak istiyorum (işaretlenmezse 1. gün ücretsiz rezervasyon olarak sepete eklenir).</label>
-                                </div>
+                                <div class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu aşamada yeni alıcılar yalnızca doğrudan ödeme yapabilir.</div>
                             </div>
                         }
-                        else
-                        {
-                            <div class="col-12">
-                                <input type="hidden" name="payImmediately" value="true" />
-                                <div class="small text-muted"><i class="bi bi-info-circle me-1"></i>Bu aşamada yeni alıcılar yalnızca doğrudan ödeme yapabilir.</div>
-                            </div>
-                        }
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-bb px-4">
-                                <i class="bi bi-cart-plus me-2"></i>Sepete Ekle
+                        <div class="col-12 d-flex flex-wrap gap-2">
+                            <button type="submit" name="submitMode" value="payNow" class="btn btn-bb px-4">
+                                <i class="bi bi-credit-card me-1" aria-hidden="true"></i>Hemen Katıl ve Öde
+                            </button>
+                            @if (phase == CampaignPhase.Day1)
+                            {
+                                <button type="submit" name="submitMode" value="reserveNow" class="btn btn-bb-outline">
+                                    Ücretsiz Rezerve Et
+                                </button>
+                            }
+                            <button type="submit" name="submitMode" value="cart" class="btn btn-outline-secondary">
+                                <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Sepete Ekle
                             </button>
                         </div>
                     </div>

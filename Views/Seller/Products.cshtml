@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Ürünlerim";
     var categories = (List<ProductCategory>)ViewBag.Categories;
+    var parentCategories = (List<ProductCategory>)ViewBag.ParentCategories;
     var units = (List<MeasurementUnit>)ViewBag.Units;
 }
 
@@ -24,7 +25,8 @@
                 <select name="categoryId" class="form-select" required>
                     @foreach (var cat in categories)
                     {
-                        <option value="@cat.Id">@cat.Name</option>
+                        var label = cat.ParentCategory is not null ? $"{cat.ParentCategory.Name} / {cat.Name}" : cat.Name;
+                        <option value="@cat.Id">@label</option>
                     }
                 </select>
             </div>
@@ -62,6 +64,36 @@
             </div>
         </div>
     </form>
+
+    <div class="border-top pt-3 mt-3 d-flex flex-wrap gap-3 small">
+        <details>
+            <summary class="text-bb-orange fw-semibold">+ Alt Kategori Ekle</summary>
+            <div class="border rounded p-2 mt-2 bg-light">
+                <form asp-action="AddSubcategory" method="post" class="d-flex flex-wrap gap-1 align-items-center">
+                    @Html.AntiForgeryToken()
+                    <select name="parentCategoryId" class="form-select form-select-sm" style="width:auto;" required>
+                        @foreach (var p in parentCategories)
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </select>
+                    <input name="name" class="form-control form-control-sm" style="width:160px;" placeholder="Yeni alt kategori" required />
+                    <button type="submit" class="btn btn-sm btn-bb">Ekle</button>
+                </form>
+            </div>
+        </details>
+        <details>
+            <summary class="text-bb-orange fw-semibold">+ Ölçü Birimi Ekle</summary>
+            <div class="border rounded p-2 mt-2 bg-light">
+                <form asp-action="AddUnit" method="post" class="d-flex flex-wrap gap-1 align-items-center">
+                    @Html.AntiForgeryToken()
+                    <input name="name" class="form-control form-control-sm" style="width:130px;" placeholder="Birim adı" required />
+                    <input name="symbol" class="form-control form-control-sm" style="width:80px;" placeholder="Sembol" required />
+                    <button type="submit" class="btn btn-sm btn-bb">Ekle</button>
+                </form>
+            </div>
+        </details>
+    </div>
 </div>
 
 <div class="row g-3">

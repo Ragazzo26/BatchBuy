@@ -143,7 +143,7 @@ public class OrderPaymentService
             CampaignId = campaign.Id,
             BusinessProfileId = businessProfileId,
             DeliveryAddressId = address.Id,
-            DeliveryAddressSnapshot = $"{address.Title} — {address.StreetLine}, {address.District}/{address.City} ({address.PostalCode})",
+            DeliveryAddressSnapshot = FormatAddressSnapshot(address),
             NormalizedDeliveryAddressKey = address.NormalizedKey,
             Quantity = quantity,
             UnitPriceSnapshot = campaign.CampaignUnitPrice,
@@ -242,7 +242,7 @@ public class OrderPaymentService
             CampaignId = campaign.Id,
             BusinessProfileId = businessProfileId,
             DeliveryAddressId = address.Id,
-            DeliveryAddressSnapshot = $"{address.Title} — {address.StreetLine}, {address.District}/{address.City} ({address.PostalCode})",
+            DeliveryAddressSnapshot = FormatAddressSnapshot(address),
             NormalizedDeliveryAddressKey = address.NormalizedKey,
             Quantity = quantity,
             UnitPriceSnapshot = campaign.CampaignUnitPrice,
@@ -488,5 +488,16 @@ public class OrderPaymentService
         }
 
         return new OperationResult(false, "Ödeme işlemi tamamlanamadı.");
+    }
+
+    private static string FormatAddressSnapshot(BusinessAddress address)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(address.Neighborhood)) parts.Add(address.Neighborhood.Trim());
+        if (!string.IsNullOrWhiteSpace(address.StreetLine)) parts.Add(address.StreetLine.Trim());
+        if (!string.IsNullOrWhiteSpace(address.BuildingNumber)) parts.Add($"No:{address.BuildingNumber.Trim()}");
+        if (!string.IsNullOrWhiteSpace(address.ApartmentOrOfficeNo)) parts.Add($"Daire:{address.ApartmentOrOfficeNo.Trim()}");
+        parts.Add($"{address.District}/{address.City} ({address.PostalCode})");
+        return $"{address.Title}: {string.Join(", ", parts)}";
     }
 }

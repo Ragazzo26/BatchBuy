@@ -1,7 +1,7 @@
 @{
     ViewData["Title"] = "Yeni Kampanya Oluştur";
     var products = (List<Product>)ViewBag.Products;
-    var defaultStart = TurkeyTimeHelper.NowIstanbul().AddHours(1).ToString("yyyy-MM-ddTHH:mm");
+    var defaultStart = TurkeyTimeHelper.NowIstanbul().ToString("yyyy-MM-ddTHH:mm");
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -118,8 +118,9 @@
                 <input type="text" name="tier3Discount" class="form-control form-control-sm" value="20,00" />
             </div>
 
-            <div class="col-12 mt-3">
-                <button type="submit" class="btn btn-bb px-4">Taslak Olarak Kaydet</button>
+            <div class="col-12 mt-3 d-flex flex-wrap gap-2">
+                <button type="submit" name="publishNow" value="true" class="btn btn-bb px-4">Kaydet ve Yayınla</button>
+                <button type="submit" name="publishNow" value="false" class="btn btn-outline-secondary">Taslak Olarak Kaydet</button>
             </div>
         </div>
     </form>

@@ -6,6 +6,10 @@ public class ProductCategory
 {
     [Key]
     public int Id { get; set; }
+    public int? ParentCategoryId { get; set; }
+    public ProductCategory? ParentCategory { get; set; }
+    public ICollection<ProductCategory> SubCategories { get; set; } = new List<ProductCategory>();
+
     [Required, StringLength(120)]
     public string Name { get; set; } = string.Empty;
     [Required, StringLength(140)]

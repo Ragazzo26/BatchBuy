@@ -205,8 +205,7 @@ public class AccountController : Controller
                 : null,
             IntendedProductGroups = profile?.IntendedProductGroups,
             AddressTitle = defaultAddress?.Title,
-            RecipientName = defaultAddress?.RecipientName,
-            RecipientPhone = defaultAddress?.RecipientPhone,
+            RecipientName = defaultAddress?.RecipientName ?? (string.IsNullOrWhiteSpace(user.FullName) ? null : user.FullName),
             City = defaultAddress?.City,
             District = defaultAddress?.District,
             Neighborhood = defaultAddress?.Neighborhood,
@@ -290,6 +289,12 @@ public class AccountController : Controller
             .FirstOrDefaultAsync(b => b.UserId == user.Id);
 
         var summaryAddress = BuildAddressSummary(model);
+        var effectivePhone = string.IsNullOrWhiteSpace(model.BusinessPhone)
+            ? (user.PhoneNumber ?? model.PhoneNumber?.Trim() ?? string.Empty)
+            : model.BusinessPhone.Trim();
+        var effectiveRecipientName = string.IsNullOrWhiteSpace(model.RecipientName)
+            ? user.FullName
+            : model.RecipientName.Trim();
 
         if (!isDraft || hasBusinessInput)
         {
@@ -306,11 +311,12 @@ public class AccountController : Controller
                     BusinessType = model.BusinessType?.Trim() ?? string.Empty,
                     ContactPersonName = string.IsNullOrWhiteSpace(user.FullName) ? (user.Email ?? string.Empty) : user.FullName,
                     BusinessEmail = bizEmail,
-                    BusinessPhone = model.BusinessPhone?.Trim() ?? string.Empty,
+                    BusinessPhone = effectivePhone,
                     MainAddress = summaryAddress,
                     TaxNumber = null, // Optional legacy column, intentionally not collected during onboarding
                     IntendedProductGroups = isSellerIntent ? model.IntendedProductGroups?.Trim() : null,
-                    VerificationStatus = VerificationStatus.Pending,
+                    VerificationStatus = isDraft ? VerificationStatus.Pending : VerificationStatus.Approved,
+                    VerificationReviewedAtUtc = isDraft ? null : DateTime.UtcNow,
                     CreatedAtUtc = DateTime.UtcNow
                 };
                 _db.BusinessProfiles.Add(profile);
@@ -322,16 +328,17 @@ public class AccountController : Controller
                 profile.BusinessType = model.BusinessType?.Trim() ?? profile.BusinessType;
                 profile.ContactPersonName = string.IsNullOrWhiteSpace(user.FullName) ? profile.ContactPersonName : user.FullName;
                 profile.BusinessEmail = bizEmail;
-                profile.BusinessPhone = model.BusinessPhone?.Trim() ?? profile.BusinessPhone;
+                profile.BusinessPhone = effectivePhone;
                 if (!string.IsNullOrWhiteSpace(summaryAddress))
                     profile.MainAddress = summaryAddress;
                 if (isSellerIntent)
                     profile.IntendedProductGroups = model.IntendedProductGroups?.Trim();
                 profile.UpdatedAtUtc = DateTime.UtcNow;
 
-                if (!isDraft && profile.VerificationStatus != VerificationStatus.Approved)
+                if (!isDraft && profile.VerificationStatus == VerificationStatus.Pending)
                 {
-                    profile.VerificationStatus = VerificationStatus.Pending;
+                    profile.VerificationStatus = VerificationStatus.Approved;
+                    profile.VerificationReviewedAtUtc = DateTime.UtcNow;
                 }
                 await _db.SaveChangesAsync();
             }
@@ -360,8 +367,8 @@ public class AccountController : Controller
                     {
                         BusinessProfileId = profile.Id,
                         Title = string.IsNullOrWhiteSpace(model.AddressTitle) ? "Ana Adres" : model.AddressTitle.Trim(),
-                        RecipientName = model.RecipientName?.Trim(),
-                        RecipientPhone = model.RecipientPhone?.Trim(),
+                        RecipientName = effectiveRecipientName,
+                        RecipientPhone = effectivePhone,
                         City = city,
                         District = district,
                         Neighborhood = model.Neighborhood?.Trim(),
@@ -380,8 +387,8 @@ public class AccountController : Controller
                 else
                 {
                     defaultAddr.Title = string.IsNullOrWhiteSpace(model.AddressTitle) ? defaultAddr.Title : model.AddressTitle.Trim();
-                    defaultAddr.RecipientName = model.RecipientName?.Trim();
-                    defaultAddr.RecipientPhone = model.RecipientPhone?.Trim();
+                    defaultAddr.RecipientName = effectiveRecipientName;
+                    defaultAddr.RecipientPhone = effectivePhone;
                     defaultAddr.City = city;
                     defaultAddr.District = district;
                     defaultAddr.Neighborhood = model.Neighborhood?.Trim();
@@ -406,36 +413,53 @@ public class AccountController : Controller
             return RedirectToAction(nameof(CompleteRegistration));
         }
 
-        // Complete SellerApplication upsert (no duplicates, Seller role remains locked until Admin approval)
+        // Autonomous Seller activation per Product Owner decision (Q1: Option 1):
+        // Admin acts as reactive moderator rather than a pre-launch gatekeeper.
         if (isSellerIntent && profile is not null)
         {
-            var hasPending = profile.SellerApplications.Any(a => a.Status == Enums.SellerApplicationStatus.Pending);
-            if (!hasPending && !User.IsInRole("Seller"))
+            var existingApp = profile.SellerApplications
+                .OrderByDescending(a => a.CreatedAtUtc)
+                .FirstOrDefault();
+
+            if (existingApp is null)
             {
                 _db.SellerApplications.Add(new SellerApplication
                 {
                     BusinessProfileId = profile.Id,
                     ApplicationNote = string.IsNullOrWhiteSpace(model.IntendedProductGroups)
-                        ? "Satıcı başvurusu onboarding sırasında gönderildi."
+                        ? "Satıcı kaydı onboarding sırasında tamamlandı."
                         : $"Satmak istediği ürünler: {model.IntendedProductGroups.Trim()}",
-                    Status = Enums.SellerApplicationStatus.Pending,
+                    Status = Enums.SellerApplicationStatus.Approved,
+                    ReviewedAtUtc = DateTime.UtcNow,
                     CreatedAtUtc = DateTime.UtcNow
                 });
                 await _db.SaveChangesAsync();
+            }
+            else if (existingApp.Status == Enums.SellerApplicationStatus.Pending)
+            {
+                existingApp.Status = Enums.SellerApplicationStatus.Approved;
+                existingApp.ReviewedAtUtc = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+            }
+
+            if (!await _userManager.IsInRoleAsync(user, "Seller"))
+            {
+                await _userManager.AddToRoleAsync(user, "Seller");
             }
         }
 
         user.OnboardingStatus = OnboardingStatus.Completed;
         user.OnboardingCompletedAtUtc = DateTime.UtcNow;
         await _userManager.UpdateAsync(user);
+        await _signInManager.RefreshSignInAsync(user);
 
         if (isSellerIntent)
         {
-            TempData["SuccessMessage"] = "Profiliniz tamamlandı ve satıcı başvurunuz gönderildi! Yönetici onayları sonrası satış yetkiniz aktif edilecektir.";
-            return RedirectToAction(nameof(SellerApplicationStatus));
+            TempData["SuccessMessage"] = "Profiliniz tamamlandı ve satıcı hesabınız aktif! Hemen ürün ekleyip kampanya oluşturabilirsiniz.";
+            return RedirectToAction("Index", "Seller");
         }
 
-        TempData["SuccessMessage"] = "Profiliniz tamamlandı! Kampanyaları hemen inceleyebilirsiniz. Rezervasyon ve ödeme işlemleri işletme doğrulamanız onaylandıktan sonra açılacaktır.";
+        TempData["SuccessMessage"] = "Profiliniz tamamlandı! Kampanyaları inceleyip hemen katılabilirsiniz.";
         return RedirectToAction("Index", "Campaign");
     }
 
@@ -482,14 +506,8 @@ public class AccountController : Controller
             ModelState.AddModelError(nameof(model.CompanyName), "İşletme adı zorunludur.");
         if (string.IsNullOrWhiteSpace(model.BusinessType))
             ModelState.AddModelError(nameof(model.BusinessType), "Faaliyet alanı zorunludur.");
-        if (string.IsNullOrWhiteSpace(model.BusinessPhone))
-            ModelState.AddModelError(nameof(model.BusinessPhone), "İşletme telefonu zorunludur.");
         if (string.IsNullOrWhiteSpace(model.AddressTitle))
             ModelState.AddModelError(nameof(model.AddressTitle), "Adres başlığı zorunludur.");
-        if (string.IsNullOrWhiteSpace(model.RecipientName))
-            ModelState.AddModelError(nameof(model.RecipientName), "Teslim alacak kişi zorunludur.");
-        if (string.IsNullOrWhiteSpace(model.RecipientPhone))
-            ModelState.AddModelError(nameof(model.RecipientPhone), "Teslimat telefonu zorunludur.");
         if (string.IsNullOrWhiteSpace(model.City))
             ModelState.AddModelError(nameof(model.City), "İl zorunludur.");
         if (string.IsNullOrWhiteSpace(model.District))

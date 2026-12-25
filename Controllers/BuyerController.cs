@@ -159,7 +159,12 @@ public class BuyerController : Controller
         var held = order.Payments.FirstOrDefault(p => p.Status == PaymentStatus.PaidAndHeld);
         if (held is not null)
         {
-            held.Status = PaymentStatus.ReleasePending;
+            var completedCb = order.CashbackTransaction?.Status == CashbackStatus.Completed ? order.CashbackTransaction.Amount : 0m;
+            var net = Math.Max(0m, Helpers.CurrencyHelper.RoundMoney(order.InitialAmountPaid - completedCb));
+            held.Status = PaymentStatus.ReleasedToSeller;
+            held.ReleasedAmount = net;
+            held.ReleasedAtUtc = now;
+            held.ReleasedByUserId = _userManager.GetUserId(User);
         }
 
         await _db.SaveChangesAsync();

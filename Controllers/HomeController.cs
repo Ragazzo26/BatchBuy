@@ -33,7 +33,7 @@ public class HomeController : Controller
         var now = DateTime.UtcNow;
         var categories = await _db.ProductCategories
             .AsNoTracking()
-            .Where(c => c.IsActive)
+            .Where(c => c.IsActive && c.ParentCategoryId == null)
             .OrderBy(c => c.DisplayOrder)
             .ToListAsync();
 
@@ -53,7 +53,7 @@ public class HomeController : Controller
         var vm = new HomeIndexViewModel
         {
             Categories = categories,
-            FeaturedCampaigns = activeCampaigns.Where(c => c.IsFeatured).Select(c => MapToCard(c, now)).Take(4).ToList(),
+            FeaturedCampaigns = activeCampaigns.OrderByDescending(c => c.IsFeatured).ThenByDescending(c => c.CreatedAtUtc).Select(c => MapToCard(c, now)).Take(4).ToList(),
             ClosingSoonCampaigns = cards.Where(c => c.EndTimeUtc <= now.AddHours(48)).OrderBy(c => c.EndTimeUtc).Take(4).ToList(),
             PopularCampaigns = cards.OrderByDescending(c => c.PaidBuyerCount).ThenByDescending(c => c.PaidVolume).Take(4).ToList()
         };
@@ -65,8 +65,10 @@ public class HomeController : Controller
     {
         var categories = await _db.ProductCategories
             .AsNoTracking()
-            .Where(c => c.IsActive)
+            .Where(c => c.IsActive && c.ParentCategoryId == null)
             .Include(c => c.Products)
+            .Include(c => c.SubCategories.Where(sc => sc.IsActive))
+                .ThenInclude(sc => sc.Products)
             .OrderBy(c => c.DisplayOrder)
             .ToListAsync();
         return View(categories);

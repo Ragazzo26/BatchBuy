@@ -1135,12 +1135,17 @@ namespace BatchBuy.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<int?>("ParentCategoryId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(140)
                         .HasColumnType("nvarchar(140)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentCategoryId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -1714,6 +1719,16 @@ namespace BatchBuy.Migrations
                     b.Navigation("SellerBusinessProfile");
                 });
 
+            modelBuilder.Entity("BatchBuy.Models.ProductCategory", b =>
+                {
+                    b.HasOne("BatchBuy.Models.ProductCategory", "ParentCategory")
+                        .WithMany("SubCategories")
+                        .HasForeignKey("ParentCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentCategory");
+                });
+
             modelBuilder.Entity("BatchBuy.Models.ProductImage", b =>
                 {
                     b.HasOne("BatchBuy.Models.Product", "Product")
@@ -1892,6 +1907,8 @@ namespace BatchBuy.Migrations
             modelBuilder.Entity("BatchBuy.Models.ProductCategory", b =>
                 {
                     b.Navigation("Products");
+
+                    b.Navigation("SubCategories");
                 });
 #pragma warning restore 612, 618
         }
