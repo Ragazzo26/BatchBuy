@@ -10,7 +10,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - BatchBuy | B2B Toplu Satın Alma</title>
-    <link rel="icon" type="image/png" href="@ImageHelper.BrandLogoUrl" />
+    <link rel="icon" type="image/png" sizes="64x64" href="~/images/general/batchbuy-favicon.png" asp-append-version="true" />
+    <link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
@@ -23,6 +24,12 @@
         int unreadCount = 0;
         int cartCount = 0;
         string? currentAvatarUrl = null;
+        var adminContactEmail = await (from ur in DbContext.UserRoles.AsNoTracking()
+                                       join r in DbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                                       join u in DbContext.Users.AsNoTracking() on ur.UserId equals u.Id
+                                       where r.Name == "Admin" && u.Email != null
+                                       orderby u.CreatedAtUtc
+                                       select u.Email).FirstOrDefaultAsync() ?? "gavin.ragazzo@gmail.com";
         if (User.Identity?.IsAuthenticated == true)
         {
             var uid = UserManager.GetUserId(User);
@@ -125,7 +132,7 @@
                 <div class="row align-items-center g-2 g-md-3">
                     <div class="col-auto">
                         <a class="sp-brand d-flex align-items-center" asp-controller="Home" asp-action="Index" aria-label="BatchBuy Ana Sayfa">
-                            <img src="@ImageHelper.BrandLogoWhiteUrl" alt="BatchBuy" class="sp-brand-logo" width="138" height="46" />
+                            <img src="~/images/general/batchbuy-logo-white.png" asp-append-version="true" alt="BatchBuy" class="sp-brand-logo" width="189" height="42" />
                         </a>
                     </div>
                     <div class="col">
@@ -200,7 +207,7 @@
                 </div>
                 <div class="col-md-4">
                     <h6>İletişim</h6>
-                    <p class="small mb-1">destek@batchbuy.test</p>
+                    <p class="small mb-1"><a href="mailto:@adminContactEmail">@adminContactEmail</a></p>
                     <p class="small mb-2">İstanbul, Türkiye (Europe/Istanbul)</p>
                     <p class="small mb-0">&copy; 2026 BatchBuy</p>
                 </div>

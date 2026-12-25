@@ -117,10 +117,11 @@ input[type="radio"] {
 }
 
 .sp-brand-logo {
-  height: 44px;
+  height: 42px;
   width: auto;
   display: block;
   object-fit: contain;
+  background: transparent;
 }
 
 .admin-metric-card {
