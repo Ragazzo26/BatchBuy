@@ -1,580 +1,411 @@
+@using BatchBuy.ViewModels
 @{
     ViewData["Title"] = "Yönetici Paneli";
-    var verifications = (List<BusinessProfile>)ViewBag.Verifications;
-    var sellerApps = (List<SellerApplication>)ViewBag.SellerApplications;
-    var campaigns = (List<Campaign>)ViewBag.Campaigns;
-    var pendingPayments = (List<Payment>)ViewBag.PendingPayments;
-    var disputes = (List<Dispute>)ViewBag.Disputes;
-    var products = (List<Product>)ViewBag.Products;
+    var pendingVerifications = (List<BusinessProfile>)ViewBag.PendingVerifications;
+    var pendingSellerApps = (List<SellerApplication>)ViewBag.PendingSellerApps;
+    var sellerSummaries = (List<AdminSellerSummaryViewModel>)ViewBag.SellerSummaries;
+    var buyerUsers = (List<ApplicationUser>)ViewBag.BuyerUsers;
     var categories = (List<ProductCategory>)ViewBag.Categories;
     var units = (List<MeasurementUnit>)ViewBag.Units;
     var inquiries = (List<CorporateInquiry>)ViewBag.Inquiries;
     var auditLogs = (List<AdminActionLog>)ViewBag.AuditLogs;
-    var users = (List<ApplicationUser>)ViewBag.Users;
-    bool isDev = (bool)ViewBag.IsDevelopment;
+    int pendingCount = (int)ViewBag.PendingApplicationsCount;
 }
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <h2 class="bb-section-title mb-0">Yönetici Paneli</h2>
-        <p class="small text-muted mb-0">Pazaryeri onay kuyrukları, kampanya yönetimi, itirazlar ve işlem kayıtları.</p>
+        <p class="small text-muted mb-0">Satıcı özeti, bekleyen başvurular ve platform ayarları.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2 small">
-        <a href="#dogrulama" class="btn btn-sm btn-outline-secondary">Doğrulamalar</a>
-        <a href="#satici-basvuru" class="btn btn-sm btn-outline-secondary">Satıcılar</a>
-        <a href="#kampanyalar" class="btn btn-sm btn-outline-secondary">Kampanyalar</a>
-        <a href="#aktarim" class="btn btn-sm btn-outline-secondary">Aktarımlar</a>
-        <a href="#itirazlar" class="btn btn-sm btn-outline-secondary">İtirazlar</a>
-        <a href="#kayitlar" class="btn btn-sm btn-outline-secondary">İşlem Kayıtları</a>
-    </div>
+    @if (pendingCount > 0)
+    {
+        <a href="#bekleyen-onaylar" class="btn btn-sm btn-bb">
+            <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Bekleyen Onaylar (@pendingCount)
+        </a>
+    }
 </div>
 
-<!-- Actionable KPI Cards with clear Turkish explanations -->
+<!-- 4 Core KPI Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl-2">
-        <a href="#dogrulama" class="bb-card admin-metric-card p-3 h-100">
-            <div class="bb-stat-value text-warning">@ViewBag.PendingVerifications</div>
-            <div class="fw-semibold small">Bekleyen Doğrulama</div>
-            <div class="text-muted" style="font-size:0.74rem;">Belge incelemesi bekleyen işletmeler</div>
+    <div class="col-6 col-lg-3">
+        <a href="#saticilar" class="bb-card admin-metric-card p-3 h-100">
+            <div class="bb-stat-value text-bb-orange">@ViewBag.TotalSellers</div>
+            <div class="fw-semibold small">Toplam Satıcı</div>
+            <div class="text-muted" style="font-size:0.75rem;">Onaylı tedarikçi işletmeler</div>
         </a>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <a href="#satici-basvuru" class="bb-card admin-metric-card p-3 h-100">
-            <div class="bb-stat-value text-bb-orange">@ViewBag.PendingSellerApps</div>
-            <div class="fw-semibold small">Satıcı Başvurusu</div>
-            <div class="text-muted" style="font-size:0.74rem;">Satış yetkisi onayı bekleyen başvurular</div>
+    <div class="col-6 col-lg-3">
+        <a href="#platform-yonetimi" class="bb-card admin-metric-card p-3 h-100">
+            <div class="bb-stat-value">@ViewBag.TotalBuyers</div>
+            <div class="fw-semibold small">Toplam Alıcı</div>
+            <div class="text-muted" style="font-size:0.75rem;">Kayıtlı alıcı hesapları</div>
         </a>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <a href="#kampanyalar" class="bb-card admin-metric-card p-3 h-100">
+    <div class="col-6 col-lg-3">
+        <a href="#saticilar" class="bb-card admin-metric-card p-3 h-100">
             <div class="bb-stat-value text-success">@ViewBag.ActiveCampaigns</div>
             <div class="fw-semibold small">Aktif Kampanya</div>
-            <div class="text-muted" style="font-size:0.74rem;">Şu anda katılıma açık kampanyalar</div>
+            <div class="text-muted" style="font-size:0.75rem;">Katılıma açık kampanyalar</div>
         </a>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <a href="#itirazlar" class="bb-card admin-metric-card p-3 h-100">
-            <div class="bb-stat-value text-danger">@ViewBag.OpenDisputes</div>
-            <div class="fw-semibold small">Açık İtiraz</div>
-            <div class="text-muted" style="font-size:0.74rem;">Çözüm bekleyen sipariş itirazları</div>
-        </a>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <a href="#aktarim" class="bb-card admin-metric-card p-3 h-100">
-            <div class="bb-stat-value text-info">@ViewBag.ReleasePendingCount</div>
-            <div class="fw-semibold small">Aktarım Bekleyen</div>
-            <div class="text-muted" style="font-size:0.74rem;">Tamamlanan sipariş ödemeleri</div>
-        </a>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <a href="#kurumsal" class="bb-card admin-metric-card p-3 h-100">
-            <div class="bb-stat-value">@ViewBag.CorporateInquiriesCount</div>
-            <div class="fw-semibold small">Kurumsal Talep</div>
-            <div class="text-muted" style="font-size:0.74rem;">İnceleme bekleyen kurumsal formlar</div>
+    <div class="col-6 col-lg-3">
+        <a href="#bekleyen-onaylar" class="bb-card admin-metric-card p-3 h-100">
+            <div class="bb-stat-value @(pendingCount > 0 ? "text-warning" : "text-muted")">@pendingCount</div>
+            <div class="fw-semibold small">Bekleyen Başvuru</div>
+            <div class="text-muted" style="font-size:0.75rem;">İnceleme bekleyen kayıtlar</div>
         </a>
     </div>
 </div>
 
-<!-- Verification & Seller Application Queues (natural heights, top-aligned) -->
-<div class="row g-4 mb-4 align-items-start">
-    <div class="col-lg-6" id="dogrulama">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-1">İşletme Doğrulama Kuyruğu</h5>
-            <p class="small text-muted mb-3">Onaylanan işletmeler rezervasyon ve ödeme yapabilir. Her karar gerekçesiyle işlem kayıtlarına eklenir.</p>
-            @if (!verifications.Any())
-            {
-                <div class="text-center text-muted small py-4">İncelenecek işletme kaydı bulunmuyor.</div>
-            }
-            <div class="d-flex flex-column gap-2">
-                @foreach (var b in verifications)
-                {
-                    <div class="border rounded p-2 small">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <strong>@b.CompanyName</strong>
-                            <span class="badge @b.VerificationStatus.ToBadgeCssClass()">@b.VerificationStatus.ToTurkishLabel()</span>
-                        </div>
-                        <div class="text-muted">@b.BusinessType • @b.BusinessPhone • @b.User.Email</div>
-                        @if (!string.IsNullOrWhiteSpace(b.MainAddress))
+<!-- Pending Approvals (ONLY rendered when there are pending items) -->
+@if (pendingCount > 0)
+{
+    <div class="row g-4 mb-4 align-items-start" id="bekleyen-onaylar">
+        @if (pendingVerifications.Any())
+        {
+            <div class="@(pendingSellerApps.Any() ? "col-lg-6" : "col-12")">
+                <div class="bb-card p-3 border-warning">
+                    <h5 class="fw-bold mb-1">Bekleyen İşletme Doğrulamaları (@pendingVerifications.Count)</h5>
+                    <p class="small text-muted mb-3">Onaylanan işletmeler rezervasyon ve ödeme yapabilir.</p>
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var b in pendingVerifications)
                         {
-                            <div class="text-muted"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>@b.MainAddress</div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(b.TaxNumber))
-                        {
-                            <div class="text-muted">VKN/TCKN: @b.TaxNumber</div>
-                        }
-                        @if (b.VerificationDocuments.Any())
-                        {
-                            <div class="mt-1">
-                                @foreach (var doc in b.VerificationDocuments)
+                            <div class="border rounded p-2 small">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <strong>@b.CompanyName</strong>
+                                    <span class="badge @b.VerificationStatus.ToBadgeCssClass()">@b.VerificationStatus.ToTurkishLabel()</span>
+                                </div>
+                                <div class="text-muted">@b.BusinessType • @b.BusinessPhone • @b.User.Email</div>
+                                @if (!string.IsNullOrWhiteSpace(b.MainAddress))
                                 {
-                                    <a asp-controller="File" asp-action="VerificationDocument" asp-route-id="@doc.Id" class="badge bg-light text-dark border text-decoration-none me-1">
-                                        <i class="bi bi-paperclip"></i>@doc.OriginalFileName
-                                    </a>
+                                    <div class="text-muted"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>@b.MainAddress</div>
                                 }
+                                <form asp-action="ReviewVerification" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="İşletme doğrulama kararını kaydetmek istiyor musunuz?">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="businessProfileId" value="@b.Id" />
+                                    <select name="status" class="form-select form-select-sm" style="max-width:140px;">
+                                        <option value="Approved">Onayla</option>
+                                        <option value="Rejected">Reddet</option>
+                                        <option value="MoreInformationRequired">Ek Bilgi</option>
+                                    </select>
+                                    <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Not (isteğe bağlı)..." />
+                                    <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
+                                </form>
                             </div>
                         }
-                        <form asp-action="ReviewVerification" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="İşletme doğrulama kararını kaydetmek istiyor musunuz?">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="businessProfileId" value="@b.Id" />
-                            <select name="status" class="form-select form-select-sm" style="max-width:140px;">
-                                <option value="Approved">Onayla</option>
-                                <option value="Rejected">Reddet</option>
-                                <option value="MoreInformationRequired">Ek Bilgi</option>
-                            </select>
-                            <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Not (isteğe bağlı)..." />
-                            <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
-                        </form>
                     </div>
-                }
+                </div>
             </div>
+        }
+
+        @if (pendingSellerApps.Any())
+        {
+            <div class="@(pendingVerifications.Any() ? "col-lg-6" : "col-12")">
+                <div class="bb-card p-3 border-warning">
+                    <h5 class="fw-bold mb-1">Bekleyen Satıcı Başvuruları (@pendingSellerApps.Count)</h5>
+                    <p class="small text-muted mb-3">Onaylanan başvurulara satıcı yetkisi ve işletme doğrulaması tanımlanır.</p>
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var a in pendingSellerApps)
+                        {
+                            var intendedProducts = a.BusinessProfile.IntendedProductGroups?.Trim();
+                            var appNote = a.ApplicationNote?.Trim();
+                            var showNote = !string.IsNullOrWhiteSpace(appNote)
+                                && !string.Equals(appNote, intendedProducts, StringComparison.OrdinalIgnoreCase)
+                                && (string.IsNullOrWhiteSpace(intendedProducts) || !appNote.Contains(intendedProducts, StringComparison.OrdinalIgnoreCase));
+                            <div class="border rounded p-2 small">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <strong>@a.BusinessProfile.CompanyName</strong>
+                                    <span class="badge @a.Status.ToBadgeCssClass()">@a.Status.ToTurkishLabel()</span>
+                                </div>
+                                <div class="text-muted">@a.BusinessProfile.BusinessType • @a.BusinessProfile.BusinessPhone • @a.BusinessProfile.User.Email</div>
+                                @if (!string.IsNullOrWhiteSpace(intendedProducts))
+                                {
+                                    <div class="text-muted"><strong>Ürünler:</strong> @intendedProducts</div>
+                                }
+                                @if (showNote)
+                                {
+                                    <div class="text-muted">@appNote</div>
+                                }
+                                <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="applicationId" value="@a.Id" />
+                                    <select name="status" class="form-select form-select-sm" style="max-width:140px;">
+                                        <option value="Approved">Onayla</option>
+                                        <option value="Rejected">Reddet</option>
+                                        <option value="MoreInformationRequired">Ek Bilgi</option>
+                                    </select>
+                                    <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Not (isteğe bağlı)..." />
+                                    <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Main Seller Directory (Click Detay for full Seller panel) -->
+<div class="bb-card p-3 mb-4" id="saticilar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-0">Satıcılar (@sellerSummaries.Count)</h5>
+            <p class="small text-muted mb-0">Kampanya, ürün, stok, satış, şikayet ve işlem geçmişi için satıcı detayına girin.</p>
         </div>
     </div>
 
-    <div class="col-lg-6" id="satici-basvuru">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-1">Satıcı Başvuruları</h5>
-            <p class="small text-muted mb-3">Onaylanan başvurulara satıcı yetkisi tanımlanır; ürün ekleme ve kampanya yayınlama için işletme doğrulaması da onaylı olmalıdır.</p>
-            @if (!sellerApps.Any())
-            {
-                <div class="text-center text-muted small py-4">Bekleyen veya kayıtlı satıcı başvurusu bulunmuyor.</div>
-            }
-            <div class="d-flex flex-column gap-2">
-                @foreach (var a in sellerApps)
-                {
-                    <div class="border rounded p-2 small">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <strong>@a.BusinessProfile.CompanyName</strong>
-                            <div class="d-flex flex-wrap gap-1">
-                                <span class="badge @a.BusinessProfile.VerificationStatus.ToBadgeCssClass()" title="İşletme Doğrulama Durumu">İşletme: @a.BusinessProfile.VerificationStatus.ToTurkishLabel()</span>
-                                <span class="badge @a.Status.ToBadgeCssClass()" title="Satıcı Başvuru Durumu">Satıcı: @a.Status.ToTurkishLabel()</span>
-                            </div>
-                        </div>
-                        <div class="text-muted">@a.BusinessProfile.BusinessType • @a.BusinessProfile.BusinessPhone • @a.BusinessProfile.User.Email</div>
-                        @if (!string.IsNullOrWhiteSpace(a.BusinessProfile.IntendedProductGroups))
-                        {
-                            <div class="text-muted"><strong>Ürünler:</strong> @a.BusinessProfile.IntendedProductGroups</div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(a.ApplicationNote))
-                        {
-                            <div class="text-muted">@a.ApplicationNote</div>
-                        }
-                        <form asp-action="ReviewSellerApplication" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Satıcı başvuru kararını kaydetmek istiyor musunuz?">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="applicationId" value="@a.Id" />
-                            <select name="status" class="form-select form-select-sm" style="max-width:140px;">
-                                <option value="Approved">Onayla</option>
-                                <option value="Rejected">Reddet</option>
-                                <option value="MoreInformationRequired">Ek Bilgi</option>
-                            </select>
-                            <input type="text" name="reason" class="form-control form-control-sm flex-fill" style="min-width:140px;" placeholder="Not (isteğe bağlı)..." />
-                            <button type="submit" class="btn btn-sm btn-bb">Kaydet</button>
-                        </form>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Campaigns & Dev Time-Shift Helper -->
-<div class="bb-card p-3 mb-4" id="kampanyalar">
-    <h5 class="fw-bold mb-1">Kampanya Yönetimi @if (isDev) { <span class="badge bg-warning text-dark ms-1">Test Zaman Kaydırma</span> }</h5>
-    <p class="small text-muted mb-3">Yönetici iptal işlemi geri alınamaz; ödenmiş siparişler için tam iade kaydı oluşturulur ve bekleyen cashback iptal edilir.</p>
-    <div class="table-responsive">
-        <table class="table table-sm align-middle small mb-0">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Kampanya</th>
-                    <th>Durum</th>
-                    <th>Hacim</th>
-                    <th>Öne Çıkan</th>
-                    <th>İşlemler</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var c in campaigns)
-                {
-                    <tr>
-                        <td>@c.Id</td>
-                        <td>
-                            <a asp-controller="Campaign" asp-action="Details" asp-route-id="@c.Id" class="fw-semibold text-dark text-decoration-none">@c.Title</a>
-                            <div class="text-muted">@c.SellerBusinessProfile.CompanyName</div>
-                        </td>
-                        <td><span class="badge @c.Status.ToBadgeCssClass()">@c.Status.ToTurkishLabel()</span></td>
-                        <td>@c.TotalPaidQuantity / @c.AvailableStock</td>
-                        <td>
-                            <form asp-action="ToggleFeatured" method="post" class="js-featured-form" data-campaign-id="@c.Id">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="campaignId" value="@c.Id" />
-                                <button type="submit" class="btn btn-sm @(c.IsFeatured ? "btn-warning" : "btn-outline-secondary") py-0 js-featured-btn" title="Öne çıkar / kaldır">
-                                    @(c.IsFeatured ? "Öne Çıkan" : "Normal")
-                                </button>
-                            </form>
-                        </td>
-                        <td>
-                            <div class="d-flex gap-1 flex-wrap">
-                                @if (isDev && c.Status is CampaignStatus.Scheduled or CampaignStatus.Active or CampaignStatus.Closed)
-                                {
-                                    <form asp-action="DevShiftCampaignHours" method="post" class="d-flex gap-1" data-confirm="Geliştirme ortamında bu kampanyanın başlangıç zamanı geri alınacak. Onaylıyor musunuz?">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="campaignId" value="@c.Id" />
-                                        <input type="number" name="shiftHoursBack" value="24" min="1" max="240" class="form-control form-control-sm" style="width:65px;" />
-                                        <input type="hidden" name="reason" value="Test zaman kaydırma" />
-                                        <button type="submit" class="btn btn-sm btn-outline-primary py-0">Saat Geri Al</button>
-                                    </form>
-                                }
-                                @if (c.Status is not (CampaignStatus.Settled or CampaignStatus.Cancelled))
-                                {
-                                    <form asp-action="CancelCampaign" method="post" class="d-flex gap-1" data-confirm="Kampanya iptal edilip ödenmiş siparişlere tam iade kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="campaignId" value="@c.Id" />
-                                        <input type="text" name="reason" class="form-control form-control-sm" style="width:130px;" placeholder="Not (isteğe bağlı)" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0">İptal Et</button>
-                                    </form>
-                                }
-                            </div>
-                        </td>
+    @if (!sellerSummaries.Any())
+    {
+        <div class="text-center text-muted small py-4">Henüz onaylı satıcı bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr class="small text-muted">
+                        <th>Satıcı</th>
+                        <th>Durum</th>
+                        <th class="text-center">Ürün</th>
+                        <th class="text-center">Kampanya</th>
+                        <th class="text-center">Satış / Stok</th>
+                        <th class="text-end">Ciro</th>
+                        <th class="text-center">Bekleyen</th>
+                        <th class="text-end">İşlem</th>
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @foreach (var s in sellerSummaries)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-action="Seller" asp-route-id="@s.BusinessProfileId" class="fw-semibold text-dark text-decoration-none">@s.CompanyName</a>
+                                <div class="small text-muted">@s.Email • @s.Phone</div>
+                            </td>
+                            <td>
+                                <span class="badge @(s.UserIsActive ? "bg-success" : "bg-danger")">@(s.UserIsActive ? "Aktif" : "Pasif")</span>
+                            </td>
+                            <td class="text-center small fw-semibold">@s.ProductCount</td>
+                            <td class="text-center small">
+                                <span class="fw-semibold text-success">@s.ActiveCampaignCount</span>
+                                <span class="text-muted">/ @s.TotalCampaignCount</span>
+                            </td>
+                            <td class="text-center small">@s.SoldQuantity / @s.TotalStock</td>
+                            <td class="text-end small fw-semibold">@CurrencyHelper.FormatTry(s.TotalRevenue)</td>
+                            <td class="text-center small">
+                                @if (s.PendingReleaseCount > 0)
+                                {
+                                    <span class="badge bg-info text-dark" title="Aktarım Bekleyen">@s.PendingReleaseCount aktarım</span>
+                                }
+                                @if (s.OpenDisputeCount > 0)
+                                {
+                                    <span class="badge bg-danger ms-1" title="Açık İtiraz">@s.OpenDisputeCount itiraz</span>
+                                }
+                                @if (s.PendingReleaseCount == 0 && s.OpenDisputeCount == 0)
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Seller" asp-route-id="@s.BusinessProfileId" class="btn btn-sm btn-bb-outline text-nowrap">
+                                    Detay <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>
 
-<!-- Payment Release Queue & Disputes (natural heights, top-aligned) -->
-<div class="row g-4 mb-4 align-items-start">
-    <div class="col-lg-6" id="aktarim">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-1">Satıcı Ödeme Aktarım Kuyruğu</h5>
-            <p class="small text-muted mb-3">Bu işlem yalnızca veritabanındaki aktarım kaydını günceller; gerçek banka transferi değildir. Net tutar: tahsil edilen − tamamlanan cashback − iadeler.</p>
-            @if (!pendingPayments.Any())
-            {
-                <p class="small text-muted mb-0 py-3 text-center">Aktarım bekleyen ödeme yok.</p>
-            }
-            @foreach (var p in pendingPayments)
-            {
-                var cbAmt = p.CampaignOrder.CashbackTransaction?.Status == CashbackStatus.Completed ? p.CampaignOrder.CashbackTransaction.Amount : 0m;
-                var refAmt = p.CampaignOrder.RefundTransactions.Sum(r => r.Amount);
-                var net = Math.Max(0m, p.CampaignOrder.InitialAmountPaid - cbAmt - refAmt);
-                <div class="border rounded p-2 small mb-2">
-                    <div class="fw-bold">Sipariş #@p.CampaignOrderId • @p.CampaignOrder.Campaign.Title</div>
-                    <div class="text-muted">Tahsil: @CurrencyHelper.FormatTry(p.CampaignOrder.InitialAmountPaid) • Cashback: @CurrencyHelper.FormatTry(cbAmt) • İade: @CurrencyHelper.FormatTry(refAmt)</div>
-                    <div class="fw-semibold text-success">Net Aktarılacak: @CurrencyHelper.FormatTry(net)</div>
-                    <form asp-action="ReleasePayment" method="post" class="d-flex flex-wrap gap-1 mt-2" data-confirm="Ödeme aktarım kaydını tamamlamak istiyor musunuz? Bu işlem geri alınamaz.">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="paymentId" value="@p.Id" />
-                        <input type="text" name="reason" class="form-control form-control-sm flex-fill" placeholder="Not (isteğe bağlı)" />
-                        <button type="submit" class="btn btn-sm btn-success">Aktar</button>
-                    </form>
-                </div>
-            }
-        </div>
-    </div>
+<!-- Compact Collapsible Platform Management Section -->
+<div class="bb-card p-3" id="platform-yonetimi">
+    <h5 class="fw-bold mb-1">Platform Yönetimi</h5>
+    <p class="small text-muted mb-3">Alıcı hesapları, kategoriler, ölçü birimleri, kurumsal talepler ve genel işlem kayıtları.</p>
 
-    <div class="col-lg-6" id="itirazlar">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-1">İtiraz ve İade Yönetimi</h5>
-            <p class="small text-muted mb-3">İtiraz kararları değiştirilemez. Tam iade seçildiğinde bekleyen cashback iptal edilir ve çifte ödeme engellenir.</p>
-            @if (!disputes.Any())
-            {
-                <p class="small text-muted mb-0 py-3 text-center">Kayıtlı itiraz bulunmuyor.</p>
-            }
-            @foreach (var d in disputes)
-            {
-                <div class="border rounded p-2 small mb-2">
-                    <div class="d-flex justify-content-between">
-                        <strong>Sipariş #@d.CampaignOrderId • @d.Reason</strong>
-                        <span class="badge bg-danger">@d.Status.ToTurkishLabel()</span>
-                    </div>
-                    <div class="text-muted">@d.Description</div>
-                    @if (d.SellerResponse is not null)
-                    {
-                        <div class="mt-1"><strong>Satıcı Yanıtı:</strong> @d.SellerResponse.Message</div>
-                    }
-                    @if (d.Attachments.Any())
-                    {
-                        <div class="mt-1">
-                            @foreach (var att in d.Attachments)
-                            {
-                                <a asp-controller="File" asp-action="DisputeAttachment" asp-route-id="@att.Id" class="badge bg-light text-dark border text-decoration-none me-1">@att.OriginalFileName</a>
-                            }
-                        </div>
-                    }
-                    @if (d.Status is DisputeStatus.Open or DisputeStatus.UnderReview)
-                    {
-                        <form asp-action="ResolveDispute" method="post" class="row g-1 mt-2" data-confirm="İtiraz kararını kesinleştirmek istiyor musunuz?">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="disputeId" value="@d.Id" />
-                            <div class="col-md-5">
-                                <select name="resolution" class="form-select form-select-sm">
-                                    <option value="ResolvedReleaseToSeller">Satıcıya Aktar</option>
-                                    <option value="ResolvedRefundToBuyer">Tam İade</option>
-                                    <option value="ResolvedPartialRefund">Kısmi İade</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <input type="text" name="partialRefundAmount" class="form-control form-control-sm" placeholder="Kısmi ₺" />
-                            </div>
-                            <div class="col-md-4">
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Not (isteğe bağlı)" />
-                            </div>
-                            <div class="col-12 mt-1">
-                                <button type="submit" class="btn btn-sm btn-bb w-100">Kararı Kaydet</button>
-                            </div>
-                        </form>
-                    }
-                </div>
-            }
-        </div>
-    </div>
-</div>
-
-<!-- Users & Product Moderation -->
-<div class="row g-4 mb-4 align-items-start">
-    <div class="col-lg-6">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-1">Hesap Yönetimi</h5>
-            <p class="small text-muted mb-3">Pasif yapılan hesapların giriş ve işlem yetkisi geçici olarak kapatılır; tüm geçmiş kayıtlar korunur.</p>
-            @{ var currentAdminEmail = User.Identity?.Name; }
-            <div class="d-flex flex-column gap-2">
-                @foreach (var u in users)
+    <div class="d-flex flex-column gap-2">
+        <!-- Buyers -->
+        <details class="border rounded p-2">
+            <summary class="fw-semibold small" style="cursor:pointer;">
+                <i class="bi bi-people me-1 text-bb-orange" aria-hidden="true"></i>Alıcı Hesapları (@buyerUsers.Count)
+            </summary>
+            <div class="d-flex flex-column gap-2 mt-2" style="max-height:300px;overflow-y:auto;">
+                @if (!buyerUsers.Any())
                 {
-                    bool isSelf = string.Equals(u.Email, currentAdminEmail, StringComparison.OrdinalIgnoreCase);
-                    <div class="border rounded p-2 small">
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="text-truncate"><strong>@u.Email</strong> (@u.FullName)</span>
-                            @if (isSelf)
-                            {
-                                <span class="badge bg-dark">Aktif Yönetici</span>
-                            }
-                            else
-                            {
-                                <span class="badge @(u.IsActive ? "bg-success" : "bg-danger")">@(u.IsActive ? "Aktif" : "Pasif")</span>
-                            }
+                    <div class="small text-muted py-2">Kayıtlı alıcı hesabı bulunmuyor.</div>
+                }
+                @foreach (var u in buyerUsers)
+                {
+                    <div class="border rounded p-2 small d-flex justify-content-between align-items-center gap-2">
+                        <div class="text-truncate">
+                            <strong>@(u.BusinessProfile?.CompanyName ?? u.FullName)</strong>
+                            <span class="text-muted">• @u.Email</span>
                         </div>
-                        @if (!isSelf)
-                        {
-                            <form asp-action="ToggleUserActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Kullanıcı hesap durumunu değiştirmek istiyor musunuz?">
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <span class="badge @(u.IsActive ? "bg-success" : "bg-danger")">@(u.IsActive ? "Aktif" : "Pasif")</span>
+                            <form asp-action="ToggleUserActive" method="post" class="d-inline" data-confirm="Alıcı hesap durumunu değiştirmek istiyor musunuz?">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="userId" value="@u.Id" />
                                 <input type="hidden" name="makeActive" value="@((!u.IsActive).ToString().ToLowerInvariant())" />
-                                @if (u.IsActive)
-                                {
-                                    <input type="text" name="reason" class="form-control form-control-sm" placeholder="Not (isteğe bağlı)..." />
-                                }
                                 <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
                                     @(u.IsActive ? "Pasif Yap" : "Aktifleştir")
                                 </button>
                             </form>
-                        }
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-1">Ürün Moderasyonu</h5>
-            <p class="small text-muted mb-3">Pasif yapılan ürünler yeni rezervasyon ve ödemeye kapatılır; geçmiş sipariş kayıtları silinmez.</p>
-            <div class="d-flex flex-column gap-2">
-                @foreach (var p in products)
-                {
-                    <div class="border rounded p-2 small">
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="text-truncate"><strong>@p.Name</strong> (@p.SellerBusinessProfile.CompanyName)</span>
-                            <span class="badge @(p.IsActive ? "bg-success" : "bg-danger")">@(p.IsActive ? "Aktif" : "Pasif")</span>
                         </div>
-                        <form asp-action="ToggleProductActive" method="post" class="d-flex gap-1 mt-1" data-confirm="Ürün durumunu değiştirmek istiyor musunuz?">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="productId" value="@p.Id" />
-                            <input type="hidden" name="makeActive" value="@((!p.IsActive).ToString().ToLowerInvariant())" />
-                            @if (p.IsActive)
-                            {
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Not (isteğe bağlı)..." />
-                            }
-                            <button type="submit" class="btn btn-sm @(p.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
-                                @(p.IsActive ? "Pasif Yap" : "Aktifleştir")
-                            </button>
-                        </form>
                     </div>
                 }
             </div>
-        </div>
-    </div>
-</div>
+        </details>
 
-<!-- Categories & Units -->
-<div class="row g-4 mb-4 align-items-start">
-    <div class="col-lg-7">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-2">Kategoriler ve Alt Kategoriler</h5>
-            <div class="d-flex flex-column gap-1 small mb-3" style="max-height:240px;overflow-y:auto;">
-                @foreach (var cat in categories)
-                {
-                    <div class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
-                        <span>
-                            @if (cat.ParentCategory is not null)
-                            {
-                                <span class="text-muted">@cat.ParentCategory.Name /</span>
-                            }
-                            <strong class="@(cat.ParentCategory is null ? "" : "fw-semibold")">@cat.Name</strong>
-                            @if (!cat.IsActive)
-                            {
-                                <span class="badge bg-secondary ms-1">Pasif</span>
-                            }
-                        </span>
-                        <form asp-action="ToggleCategoryActive" method="post" class="d-inline">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="categoryId" value="@cat.Id" />
-                            <input type="hidden" name="makeActive" value="@((!cat.IsActive).ToString().ToLowerInvariant())" />
-                            <button type="submit" class="btn btn-sm @(cat.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
-                                @(cat.IsActive ? "Pasif Yap" : "Aktifleştir")
-                            </button>
-                        </form>
-                    </div>
-                }
-            </div>
-            <form asp-action="AddCategory" method="post" class="row g-1">
-                @Html.AntiForgeryToken()
-                <div class="col-md-5">
-                    <select name="parentCategoryId" class="form-select form-select-sm">
-                        <option value="">Ana Kategori</option>
-                        @foreach (var p in categories.Where(c => c.ParentCategoryId == null && c.IsActive))
+        <!-- Categories & Units -->
+        <details class="border rounded p-2">
+            <summary class="fw-semibold small" style="cursor:pointer;">
+                <i class="bi bi-grid me-1 text-bb-orange" aria-hidden="true"></i>Kategoriler (@categories.Count) ve Ölçü Birimleri (@units.Count)
+            </summary>
+            <div class="row g-3 mt-1">
+                <div class="col-lg-7">
+                    <div class="small fw-semibold mb-1">Kategoriler</div>
+                    <div class="d-flex flex-column gap-1 small mb-2" style="max-height:220px;overflow-y:auto;">
+                        @foreach (var cat in categories)
                         {
-                            <option value="@p.Id">Alt: @p.Name</option>
+                            <div class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
+                                <span>
+                                    @if (cat.ParentCategory is not null)
+                                    {
+                                        <span class="text-muted">@cat.ParentCategory.Name /</span>
+                                    }
+                                    <strong>@cat.Name</strong>
+                                    @if (!cat.IsActive)
+                                    {
+                                        <span class="badge bg-secondary ms-1">Pasif</span>
+                                    }
+                                </span>
+                                <form asp-action="ToggleCategoryActive" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="categoryId" value="@cat.Id" />
+                                    <input type="hidden" name="makeActive" value="@((!cat.IsActive).ToString().ToLowerInvariant())" />
+                                    <button type="submit" class="btn btn-sm @(cat.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
+                                        @(cat.IsActive ? "Pasif Yap" : "Aktifleştir")
+                                    </button>
+                                </form>
+                            </div>
                         }
-                    </select>
+                    </div>
+                    <form asp-action="AddCategory" method="post" class="row g-1">
+                        @Html.AntiForgeryToken()
+                        <div class="col-md-5">
+                            <select name="parentCategoryId" class="form-select form-select-sm">
+                                <option value="">Ana Kategori</option>
+                                @foreach (var p in categories.Where(c => c.ParentCategoryId == null && c.IsActive))
+                                {
+                                    <option value="@p.Id">Alt: @p.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-5"><input name="name" class="form-control form-control-sm" placeholder="Kategori adı" required /></div>
+                        <div class="col-md-2"><button type="submit" class="btn btn-sm btn-bb w-100">Ekle</button></div>
+                    </form>
                 </div>
-                <div class="col-md-5"><input name="name" class="form-control form-control-sm" placeholder="Kategori adı" required /></div>
-                <div class="col-md-2"><button type="submit" class="btn btn-sm btn-bb w-100">Ekle</button></div>
-            </form>
-        </div>
-    </div>
-    <div class="col-lg-5">
-        <div class="bb-card p-3">
-            <h5 class="fw-bold mb-2">Ölçü Birimleri</h5>
-            <div class="d-flex flex-column gap-1 small mb-3" style="max-height:240px;overflow-y:auto;">
-                @foreach (var u in units)
+                <div class="col-lg-5">
+                    <div class="small fw-semibold mb-1">Ölçü Birimleri</div>
+                    <div class="d-flex flex-column gap-1 small mb-2" style="max-height:220px;overflow-y:auto;">
+                        @foreach (var u in units)
+                        {
+                            <div class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
+                                <span>
+                                    <strong>@u.Name</strong> <span class="text-muted">(@u.Symbol)</span>
+                                    @if (!u.IsActive)
+                                    {
+                                        <span class="badge bg-secondary ms-1">Pasif</span>
+                                    }
+                                </span>
+                                <form asp-action="ToggleUnitActive" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="unitId" value="@u.Id" />
+                                    <input type="hidden" name="makeActive" value="@((!u.IsActive).ToString().ToLowerInvariant())" />
+                                    <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
+                                        @(u.IsActive ? "Pasif Yap" : "Aktifleştir")
+                                    </button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                    <form asp-action="AddUnit" method="post" class="row g-1">
+                        @Html.AntiForgeryToken()
+                        <div class="col-5"><input name="name" class="form-control form-control-sm" placeholder="Birim adı" required /></div>
+                        <div class="col-4"><input name="symbol" class="form-control form-control-sm" placeholder="Sembol" required /></div>
+                        <div class="col-3"><button type="submit" class="btn btn-sm btn-bb w-100">Ekle</button></div>
+                    </form>
+                </div>
+            </div>
+        </details>
+
+        <!-- Corporate Inquiries -->
+        <details class="border rounded p-2">
+            <summary class="fw-semibold small" style="cursor:pointer;">
+                <i class="bi bi-building me-1 text-bb-orange" aria-hidden="true"></i>Kurumsal Talepler (@inquiries.Count)
+            </summary>
+            <div class="mt-2">
+                @if (!inquiries.Any())
                 {
-                    <div class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
-                        <span>
-                            <strong>@u.Name</strong> <span class="text-muted">(@u.Symbol)</span>
-                            @if (!u.IsActive)
-                            {
-                                <span class="badge bg-secondary ms-1">Pasif</span>
-                            }
-                        </span>
-                        <form asp-action="ToggleUnitActive" method="post" class="d-inline">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="unitId" value="@u.Id" />
-                            <input type="hidden" name="makeActive" value="@((!u.IsActive).ToString().ToLowerInvariant())" />
-                            <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") py-0">
-                                @(u.IsActive ? "Pasif Yap" : "Aktifleştir")
-                            </button>
-                        </form>
+                    <p class="small text-muted mb-0 py-2">Henüz kurumsal talep bulunmuyor.</p>
+                }
+                else
+                {
+                    <div class="table-responsive" style="max-height:260px;overflow-y:auto;">
+                        <table class="table table-sm small mb-0">
+                            <thead><tr><th>Tarih</th><th>Şirket</th><th>Yetkili</th><th>Ürün / Hacim</th><th>Mesaj</th></tr></thead>
+                            <tbody>
+                                @foreach (var i in inquiries)
+                                {
+                                    <tr>
+                                        <td>@TurkeyTimeHelper.FormatIstanbulDate(i.CreatedAtUtc)</td>
+                                        <td class="fw-semibold">@i.CompanyName</td>
+                                        <td>@i.ContactName (@i.Email)</td>
+                                        <td>@i.ProductInterest / @i.EstimatedVolume</td>
+                                        <td>@i.Message</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
                     </div>
                 }
             </div>
-            <form asp-action="AddUnit" method="post" class="row g-1">
-                @Html.AntiForgeryToken()
-                <div class="col-5"><input name="name" class="form-control form-control-sm" placeholder="Birim adı" required /></div>
-                <div class="col-4"><input name="symbol" class="form-control form-control-sm" placeholder="Sembol" required /></div>
-                <div class="col-3"><button type="submit" class="btn btn-sm btn-bb w-100">Ekle</button></div>
-            </form>
-        </div>
+        </details>
+
+        <!-- Audit Log -->
+        <details class="border rounded p-2" id="kayitlar">
+            <summary class="fw-semibold small" style="cursor:pointer;">
+                <i class="bi bi-journal-text me-1 text-bb-orange" aria-hidden="true"></i>İşlem Kayıtları (@auditLogs.Count)
+            </summary>
+            <div class="mt-2">
+                @if (!auditLogs.Any())
+                {
+                    <p class="small text-muted mb-0 py-2">Henüz kayıtlı yönetici işlemi bulunmuyor.</p>
+                }
+                else
+                {
+                    <div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+                        <table class="table table-sm small mb-0">
+                            <thead><tr><th>Tarih</th><th>Yönetici</th><th>Hedef</th><th>İşlem</th><th>Not</th></tr></thead>
+                            <tbody>
+                                @foreach (var log in auditLogs)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@TurkeyTimeHelper.FormatIstanbulDateTime(log.CreatedAtUtc)</td>
+                                        <td>@log.ActorEmail</td>
+                                        <td class="text-nowrap">@log.TargetType #@log.TargetId</td>
+                                        <td><span class="badge bg-light text-dark border">@log.Action</span></td>
+                                        <td>@(string.IsNullOrEmpty(log.Reason) ? "—" : log.Reason)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </details>
     </div>
 </div>
-
-<!-- Corporate Inquiries -->
-<div class="bb-card p-3 mb-4" id="kurumsal">
-    <h5 class="fw-bold mb-2">Kurumsal Çözüm Talepleri</h5>
-    @if (!inquiries.Any())
-    {
-        <p class="small text-muted mb-0 py-3 text-center">Henüz kurumsal talep bulunmuyor.</p>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-sm small mb-0">
-                <thead><tr><th>Tarih</th><th>Şirket</th><th>Yetkili</th><th>Ürün / Hacim</th><th>Mesaj</th></tr></thead>
-                <tbody>
-                    @foreach (var i in inquiries)
-                    {
-                        <tr>
-                            <td>@TurkeyTimeHelper.FormatIstanbulDate(i.CreatedAtUtc)</td>
-                            <td class="fw-semibold">@i.CompanyName</td>
-                            <td>@i.ContactName (@i.Email)</td>
-                            <td>@i.ProductInterest / @i.EstimatedVolume</td>
-                            <td>@i.Message</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</div>
-
-<!-- Immutable Audit Log -->
-<div class="bb-card p-3" id="kayitlar">
-    <h5 class="fw-bold mb-1">İşlem Kayıtları (Değiştirilemez)</h5>
-    <p class="small text-muted mb-3">Yönetici kararlarının zaman damgalı ve gerekçeli geçmişi.</p>
-    @if (!auditLogs.Any())
-    {
-        <p class="small text-muted mb-0 py-3 text-center">Henüz kayıtlı yönetici işlemi bulunmuyor.</p>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-sm small mb-0">
-                <thead><tr><th>UTC Zaman</th><th>Yönetici</th><th>Hedef</th><th>İşlem</th><th>Gerekçe</th></tr></thead>
-                <tbody>
-                    @foreach (var log in auditLogs)
-                    {
-                        <tr>
-                            <td>@log.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
-                            <td>@log.ActorEmail</td>
-                            <td>@log.TargetType #@log.TargetId</td>
-                            <td><span class="badge bg-light text-dark border">@log.Action</span></td>
-                            <td>@(string.IsNullOrEmpty(log.Reason) ? "(Belirtilmedi)" : log.Reason) @if (!string.IsNullOrEmpty(log.Details)) { <span class="text-muted">(@log.Details)</span> }</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</div>
-
-@section Scripts {
-    <script>
-        (function () {
-            // AJAX POST toggle for IsFeatured (anti-forgery protected, no page reload)
-            document.querySelectorAll('.js-featured-form').forEach(function (form) {
-                form.addEventListener('submit', async function (e) {
-                    e.preventDefault();
-                    var btn = form.querySelector('.js-featured-btn');
-                    if (btn && btn.disabled) return;
-                    if (btn) btn.disabled = true;
-                    try {
-                        var resp = await fetch('@Url.Action("ToggleFeaturedAjax", "Admin")', {
-                            method: 'POST',
-                            body: new FormData(form)
-                        });
-                        if (!resp.ok) throw new Error('Request failed');
-                        var data = await resp.json();
-                        if (data.success && btn) {
-                            btn.textContent = data.label;
-                            btn.classList.toggle('btn-warning', data.isFeatured);
-                            btn.classList.toggle('btn-outline-secondary', !data.isFeatured);
-                        }
-                    } catch (_) {
-                        form.submit();
-                    } finally {
-                        if (btn) btn.disabled = false;
-                    }
-                });
-            });
-        })();
-    </script>
-}

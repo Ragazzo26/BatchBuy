@@ -27,6 +27,8 @@
     if (!submitBtn) return;
 
     form.dataset.submitting = "true";
+    // Lock pointer events synchronously to block ultra-fast double-clicks before disabling
+    submitBtn.style.pointerEvents = "none";
     // Defer disabling slightly so the browser includes submitter name/value in POST body
     window.setTimeout(function () {
       submitBtn.disabled = true;
@@ -41,8 +43,9 @@
   window.addEventListener("pageshow", function () {
     document.querySelectorAll('form[data-submitting="true"]').forEach(function (form) {
       delete form.dataset.submitting;
-      form.querySelectorAll("button[disabled]").forEach(function (btn) {
+      form.querySelectorAll("button").forEach(function (btn) {
         btn.disabled = false;
+        btn.style.pointerEvents = "";
         if (btn.dataset.originalHtml) {
           btn.innerHTML = btn.dataset.originalHtml;
           delete btn.dataset.originalHtml;

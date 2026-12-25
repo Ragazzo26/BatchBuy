@@ -3,6 +3,7 @@ using BatchBuy.Enums;
 using BatchBuy.Helpers;
 using BatchBuy.Models;
 using BatchBuy.Services;
+using BatchBuy.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -39,58 +40,95 @@ public class AdminController : Controller
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        ViewBag.PendingVerifications = await _db.BusinessProfiles.CountAsync(b => b.VerificationStatus == VerificationStatus.Pending);
-        ViewBag.PendingSellerApps = await _db.SellerApplications.CountAsync(a => a.Status == SellerApplicationStatus.Pending);
-        ViewBag.ActiveCampaigns = await _db.Campaigns.CountAsync(c => c.Status == CampaignStatus.Active);
-        ViewBag.OpenDisputes = await _db.Disputes.CountAsync(d => d.Status == DisputeStatus.Open || d.Status == DisputeStatus.UnderReview);
-        ViewBag.ReleasePendingCount = await _db.Payments.CountAsync(p => p.Status == PaymentStatus.ReleasePending);
-        ViewBag.CorporateInquiriesCount = await _db.CorporateInquiries.CountAsync();
-        ViewBag.IsDevelopment = _env.IsDevelopment();
+        var approvedSellerBusinessIds = await _db.SellerApplications
+            .Where(a => a.Status == SellerApplicationStatus.Approved)
+            .Select(a => a.BusinessProfileId)
+            .Distinct()
+            .ToListAsync();
 
-        ViewBag.Verifications = await _db.BusinessProfiles
+        var sellerUserIds = await _db.BusinessProfiles
+            .Where(b => approvedSellerBusinessIds.Contains(b.Id))
+            .Select(b => b.UserId)
+            .Distinct()
+            .ToListAsync();
+
+        var allUsers = await _userManager.Users
+            .Include(u => u.BusinessProfile)
+            .OrderBy(u => u.Email)
+            .ToListAsync();
+
+        var buyerUsers = allUsers
+            .Where(u => !sellerUserIds.Contains(u.Id) && !string.Equals(u.Email, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var pendingVerifications = await _db.BusinessProfiles
             .Include(b => b.User)
             .Include(b => b.VerificationDocuments)
-            .OrderByDescending(b => b.VerificationStatus == VerificationStatus.Pending)
-            .ThenByDescending(b => b.CreatedAtUtc)
+            .Where(b => b.VerificationStatus != VerificationStatus.Approved)
+            .OrderByDescending(b => b.CreatedAtUtc)
             .ToListAsync();
 
-        ViewBag.SellerApplications = await _db.SellerApplications
+        var pendingSellerApps = await _db.SellerApplications
             .Include(a => a.BusinessProfile).ThenInclude(b => b.User)
             .Include(a => a.BusinessProfile).ThenInclude(b => b.VerificationDocuments)
-            .OrderByDescending(a => a.Status == SellerApplicationStatus.Pending)
-            .ThenByDescending(a => a.CreatedAtUtc)
+            .Where(a => a.Status != SellerApplicationStatus.Approved)
+            .OrderByDescending(a => a.CreatedAtUtc)
             .ToListAsync();
 
-        ViewBag.Campaigns = await _db.Campaigns
-            .Include(c => c.Product)
-            .Include(c => c.SellerBusinessProfile)
-            .OrderByDescending(c => c.CreatedAtUtc)
+        var sellerBusinesses = await _db.BusinessProfiles
+            .Include(b => b.User)
+            .Include(b => b.Products)
+            .Include(b => b.Campaigns)
+            .Where(b => approvedSellerBusinessIds.Contains(b.Id))
+            .OrderBy(b => b.CompanyName)
             .ToListAsync();
 
-        ViewBag.PendingPayments = await _db.Payments
-            .Include(p => p.CampaignOrder).ThenInclude(o => o.Campaign)
-            .Include(p => p.CampaignOrder).ThenInclude(o => o.BusinessProfile)
-            .Include(p => p.CampaignOrder).ThenInclude(o => o.CashbackTransaction)
-            .Include(p => p.CampaignOrder).ThenInclude(o => o.RefundTransactions)
-            .Where(p => p.Status == PaymentStatus.ReleasePending)
-            .OrderByDescending(p => p.AttemptedAtUtc)
+        var orderStats = await _db.CampaignOrders
+            .Where(o => approvedSellerBusinessIds.Contains(o.Campaign.SellerBusinessProfileId))
+            .Select(o => new
+            {
+                SellerId = o.Campaign.SellerBusinessProfileId,
+                o.Quantity,
+                o.InitialAmountPaid,
+                HasPaid = o.Payments.Any(p => p.Status == PaymentStatus.PaidAndHeld || p.Status == PaymentStatus.ReleasePending || p.Status == PaymentStatus.ReleasedToSeller),
+                IsReleasePending = o.Payments.Any(p => p.Status == PaymentStatus.ReleasePending),
+                HasOpenDispute = o.Dispute != null && (o.Dispute.Status == DisputeStatus.Open || o.Dispute.Status == DisputeStatus.UnderReview)
+            })
             .ToListAsync();
 
-        ViewBag.Disputes = await _db.Disputes
-            .Include(d => d.CampaignOrder).ThenInclude(o => o.Campaign)
-            .Include(d => d.CampaignOrder).ThenInclude(o => o.BusinessProfile)
-            .Include(d => d.SellerResponse)
-            .Include(d => d.Attachments)
-            .OrderByDescending(d => d.Status == DisputeStatus.Open || d.Status == DisputeStatus.UnderReview)
-            .ThenByDescending(d => d.CreatedAtUtc)
-            .ToListAsync();
+        var sellerSummaries = sellerBusinesses.Select(b =>
+        {
+            var stats = orderStats.Where(s => s.SellerId == b.Id).ToList();
+            return new AdminSellerSummaryViewModel
+            {
+                BusinessProfileId = b.Id,
+                UserId = b.UserId,
+                CompanyName = b.CompanyName,
+                BusinessType = b.BusinessType,
+                Email = b.User.Email ?? b.BusinessEmail,
+                Phone = b.BusinessPhone,
+                UserIsActive = b.User.IsActive,
+                VerificationStatus = b.VerificationStatus,
+                ProductCount = b.Products.Count,
+                ActiveCampaignCount = b.Campaigns.Count(c => c.Status == CampaignStatus.Active),
+                TotalCampaignCount = b.Campaigns.Count,
+                TotalStock = b.Campaigns.Sum(c => c.AvailableStock),
+                SoldQuantity = b.Campaigns.Sum(c => c.TotalPaidQuantity),
+                TotalRevenue = stats.Where(s => s.HasPaid).Sum(s => s.InitialAmountPaid),
+                PendingReleaseCount = stats.Count(s => s.IsReleasePending),
+                OpenDisputeCount = stats.Count(s => s.HasOpenDispute),
+                CreatedAtUtc = b.CreatedAtUtc
+            };
+        }).ToList();
 
-        ViewBag.Products = await _db.Products
-            .Include(p => p.Category)
-            .Include(p => p.SellerBusinessProfile)
-            .OrderByDescending(p => p.CreatedAtUtc)
-            .ToListAsync();
-
+        ViewBag.TotalSellers = sellerSummaries.Count;
+        ViewBag.TotalBuyers = buyerUsers.Count;
+        ViewBag.ActiveCampaigns = await _db.Campaigns.CountAsync(c => c.Status == CampaignStatus.Active);
+        ViewBag.PendingApplicationsCount = pendingVerifications.Count + pendingSellerApps.Count;
+        ViewBag.PendingVerifications = pendingVerifications;
+        ViewBag.PendingSellerApps = pendingSellerApps;
+        ViewBag.SellerSummaries = sellerSummaries;
+        ViewBag.BuyerUsers = buyerUsers;
         ViewBag.Categories = await _db.ProductCategories
             .Include(c => c.ParentCategory)
             .OrderBy(c => c.ParentCategoryId.HasValue)
@@ -100,9 +138,121 @@ public class AdminController : Controller
         ViewBag.Units = await _db.MeasurementUnits.OrderBy(u => u.Name).ToListAsync();
         ViewBag.Inquiries = await _db.CorporateInquiries.OrderByDescending(i => i.CreatedAtUtc).Take(30).ToListAsync();
         ViewBag.AuditLogs = await _db.AdminActionLogs.OrderByDescending(l => l.CreatedAtUtc).Take(50).ToListAsync();
-        ViewBag.Users = await _userManager.Users.Include(u => u.BusinessProfile).OrderBy(u => u.Email).ToListAsync();
+        ViewBag.IsDevelopment = _env.IsDevelopment();
 
         return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Seller(int id, string tab = "ozet")
+    {
+        var business = await _db.BusinessProfiles
+            .Include(b => b.User)
+            .Include(b => b.Addresses)
+            .Include(b => b.VerificationDocuments)
+            .Include(b => b.SellerApplications)
+            .FirstOrDefaultAsync(b => b.Id == id);
+
+        if (business is null) return NotFound();
+
+        var products = await _db.Products
+            .Include(p => p.Category).ThenInclude(c => c.ParentCategory)
+            .Include(p => p.MeasurementUnit)
+            .Include(p => p.Images)
+            .Where(p => p.SellerBusinessProfileId == id)
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .ToListAsync();
+
+        var campaigns = await _db.Campaigns
+            .Include(c => c.Product).ThenInclude(p => p.Images)
+            .Include(c => c.MeasurementUnit)
+            .Where(c => c.SellerBusinessProfileId == id)
+            .OrderByDescending(c => c.CreatedAtUtc)
+            .ToListAsync();
+
+        var orders = await _db.CampaignOrders
+            .Include(o => o.Campaign)
+            .Include(o => o.BusinessProfile)
+            .Include(o => o.Payments)
+            .Include(o => o.CashbackTransaction)
+            .Include(o => o.RefundTransactions)
+            .Where(o => o.Campaign.SellerBusinessProfileId == id)
+            .OrderByDescending(o => o.CreatedAtUtc)
+            .ToListAsync();
+
+        var pendingPayments = await _db.Payments
+            .Include(p => p.CampaignOrder).ThenInclude(o => o.Campaign)
+            .Include(p => p.CampaignOrder).ThenInclude(o => o.BusinessProfile)
+            .Include(p => p.CampaignOrder).ThenInclude(o => o.CashbackTransaction)
+            .Include(p => p.CampaignOrder).ThenInclude(o => o.RefundTransactions)
+            .Where(p => p.CampaignOrder.Campaign.SellerBusinessProfileId == id && p.Status == PaymentStatus.ReleasePending)
+            .OrderByDescending(p => p.AttemptedAtUtc)
+            .ToListAsync();
+
+        var disputes = await _db.Disputes
+            .Include(d => d.CampaignOrder).ThenInclude(o => o.Campaign)
+            .Include(d => d.CampaignOrder).ThenInclude(o => o.BusinessProfile)
+            .Include(d => d.SellerResponse)
+            .Include(d => d.Attachments)
+            .Where(d => d.CampaignOrder.Campaign.SellerBusinessProfileId == id)
+            .OrderByDescending(d => d.Status == DisputeStatus.Open || d.Status == DisputeStatus.UnderReview)
+            .ThenByDescending(d => d.CreatedAtUtc)
+            .ToListAsync();
+
+        var productIdStrings = products.Select(p => p.Id.ToString()).ToHashSet();
+        var campaignIdStrings = campaigns.Select(c => c.Id.ToString()).ToHashSet();
+        var appIdStrings = business.SellerApplications.Select(a => a.Id.ToString()).ToHashSet();
+        var paymentIdStrings = orders.SelectMany(o => o.Payments).Select(p => p.Id.ToString()).ToHashSet();
+        var disputeIdStrings = disputes.Select(d => d.Id.ToString()).ToHashSet();
+        var bizIdString = business.Id.ToString();
+
+        var recentLogs = await _db.AdminActionLogs
+            .OrderByDescending(l => l.CreatedAtUtc)
+            .Take(200)
+            .ToListAsync();
+
+        var sellerLogs = recentLogs.Where(l =>
+            (l.TargetType == "BusinessProfile" && l.TargetId == bizIdString) ||
+            (l.TargetType == "ApplicationUser" && l.TargetId == business.UserId) ||
+            (l.TargetType == "SellerApplication" && appIdStrings.Contains(l.TargetId)) ||
+            (l.TargetType == "Product" && productIdStrings.Contains(l.TargetId)) ||
+            (l.TargetType == "Campaign" && campaignIdStrings.Contains(l.TargetId)) ||
+            (l.TargetType == "Payment" && paymentIdStrings.Contains(l.TargetId)) ||
+            (l.TargetType == "Dispute" && disputeIdStrings.Contains(l.TargetId)))
+            .ToList();
+
+        var allowedTabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "ozet", "kampanyalar", "urunler", "satislar", "sikayetler", "gecmis" };
+        var activeTab = allowedTabs.Contains(tab) ? tab.ToLowerInvariant() : "ozet";
+
+        var vm = new AdminSellerDetailViewModel
+        {
+            Business = business,
+            ActiveTab = activeTab,
+            IsDevelopment = _env.IsDevelopment(),
+            ActiveCampaignCount = campaigns.Count(c => c.Status == CampaignStatus.Active),
+            TotalSoldQuantity = campaigns.Sum(c => c.TotalPaidQuantity),
+            TotalRevenue = orders
+                .Where(o => o.Payments.Any(p => p.Status == PaymentStatus.PaidAndHeld || p.Status == PaymentStatus.ReleasePending || p.Status == PaymentStatus.ReleasedToSeller))
+                .Sum(o => o.InitialAmountPaid),
+            PendingReleaseCount = pendingPayments.Count,
+            OpenDisputeCount = disputes.Count(d => d.Status == DisputeStatus.Open || d.Status == DisputeStatus.UnderReview),
+            Products = products,
+            Campaigns = campaigns,
+            Orders = orders,
+            PendingPayments = pendingPayments,
+            Disputes = disputes,
+            AuditLogs = sellerLogs
+        };
+
+        return View(vm);
+    }
+
+    private IActionResult RedirectBack(string? returnUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return LocalRedirect(returnUrl);
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -114,6 +264,11 @@ public class AdminController : Controller
         if (biz is null || admin is null) return NotFound();
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (biz.VerificationStatus == VerificationStatus.Approved)
+        {
+            TempData["SuccessMessage"] = "Bu işletme zaten onaylanmış.";
+            return RedirectToAction(nameof(Index));
+        }
         if (biz.VerificationStatus == status && biz.VerificationReviewNote == trimmedReason)
         {
             TempData["SuccessMessage"] = "Doğrulama durumu zaten güncel.";
@@ -124,17 +279,29 @@ public class AdminController : Controller
         biz.VerificationReviewedByUserId = admin.Id;
         biz.VerificationReviewedAtUtc = DateTime.UtcNow;
 
-        _db.Notifications.Add(new Notification
+        var notifMessage = trimmedReason is null
+            ? $"Doğrulama durumunuz: {status.ToTurkishLabel()}."
+            : $"Doğrulama durumunuz: {status.ToTurkishLabel()}. Not: {trimmedReason}";
+        var dupSince = DateTime.UtcNow.AddSeconds(-30);
+        var hasDuplicateNotif = await _db.Notifications.AnyAsync(n =>
+            n.UserId == biz.UserId &&
+            n.Type == NotificationType.VerificationUpdated &&
+            n.Title == "İşletme Doğrulama Durumu Güncellendi" &&
+            n.Message == notifMessage &&
+            n.CreatedAtUtc >= dupSince);
+
+        if (!hasDuplicateNotif)
         {
-            UserId = biz.UserId,
-            Type = NotificationType.VerificationUpdated,
-            Title = "İşletme Doğrulama Durumu Güncellendi",
-            Message = trimmedReason is null
-                ? $"Doğrulama durumunuz: {status.ToTurkishLabel()}."
-                : $"Doğrulama durumunuz: {status.ToTurkishLabel()}. Not: {trimmedReason}",
-            TargetUrl = "/Business/Profile",
-            CreatedAtUtc = DateTime.UtcNow
-        });
+            _db.Notifications.Add(new Notification
+            {
+                UserId = biz.UserId,
+                Type = NotificationType.VerificationUpdated,
+                Title = "İşletme Doğrulama Durumu Güncellendi",
+                Message = notifMessage,
+                TargetUrl = "/Business/Profile",
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
 
         await _db.SaveChangesAsync();
         await _audit.LogAsync(admin.Id, admin.Email!, "BusinessProfile", biz.Id.ToString(), $"Verification:{status}", trimmedReason);
@@ -152,6 +319,11 @@ public class AdminController : Controller
         if (app is null || admin is null) return NotFound();
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (app.Status == SellerApplicationStatus.Approved)
+        {
+            TempData["SuccessMessage"] = "Bu satıcı başvurusu zaten onaylanmış.";
+            return RedirectToAction(nameof(Index));
+        }
         if (app.Status == status && app.ReviewNote == trimmedReason)
         {
             TempData["SuccessMessage"] = "Satıcı başvuru durumu zaten güncel.";
@@ -176,17 +348,29 @@ public class AdminController : Controller
             }
         }
 
-        _db.Notifications.Add(new Notification
+        var notifMessage = trimmedReason is null
+            ? $"Satıcı başvurunuz: {status.ToTurkishLabel()}."
+            : $"Satıcı başvurunuz: {status.ToTurkishLabel()}. Not: {trimmedReason}";
+        var dupSince = DateTime.UtcNow.AddSeconds(-30);
+        var hasDuplicateNotif = await _db.Notifications.AnyAsync(n =>
+            n.UserId == app.BusinessProfile.UserId &&
+            n.Type == NotificationType.VerificationUpdated &&
+            n.Title == "Satıcı Başvurusu Güncellendi" &&
+            n.Message == notifMessage &&
+            n.CreatedAtUtc >= dupSince);
+
+        if (!hasDuplicateNotif)
         {
-            UserId = app.BusinessProfile.UserId,
-            Type = NotificationType.VerificationUpdated,
-            Title = "Satıcı Başvurusu Güncellendi",
-            Message = trimmedReason is null
-                ? $"Satıcı başvurunuz: {status.ToTurkishLabel()}."
-                : $"Satıcı başvurunuz: {status.ToTurkishLabel()}. Not: {trimmedReason}",
-            TargetUrl = "/Business/Profile",
-            CreatedAtUtc = DateTime.UtcNow
-        });
+            _db.Notifications.Add(new Notification
+            {
+                UserId = app.BusinessProfile.UserId,
+                Type = NotificationType.VerificationUpdated,
+                Title = "Satıcı Başvurusu Güncellendi",
+                Message = notifMessage,
+                TargetUrl = "/Business/Profile",
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
 
         await _db.SaveChangesAsync();
         await _audit.LogAsync(admin.Id, admin.Email!, "SellerApplication", app.Id.ToString(), $"Review:{status}", trimmedReason);
@@ -228,7 +412,7 @@ public class AdminController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CancelCampaign(int campaignId, string? reason)
+    public async Task<IActionResult> CancelCampaign(int campaignId, string? reason, string? returnUrl)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return Challenge();
@@ -237,36 +421,36 @@ public class AdminController : Controller
             campaignId, admin.Id, admin.Email!, isAdmin: true, sellerBusinessProfileId: null, reason);
 
         TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
-        return RedirectToAction(nameof(Index));
+        return RedirectBack(returnUrl);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ReleasePayment(int paymentId, string? reason)
+    public async Task<IActionResult> ReleasePayment(int paymentId, string? reason, string? returnUrl)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return Challenge();
 
         var result = await _disputeRefundService.ReleaseSellerPaymentAsync(paymentId, admin.Id, admin.Email!, reason);
         TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
-        return RedirectToAction(nameof(Index));
+        return RedirectBack(returnUrl);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResolveDispute(int disputeId, DisputeStatus resolution, decimal? partialRefundAmount, string? reason)
+    public async Task<IActionResult> ResolveDispute(int disputeId, DisputeStatus resolution, decimal? partialRefundAmount, string? reason, string? returnUrl)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return Challenge();
 
         var result = await _disputeRefundService.ResolveDisputeAsync(disputeId, admin.Id, admin.Email!, resolution, partialRefundAmount, reason);
         TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
-        return RedirectToAction(nameof(Index));
+        return RedirectBack(returnUrl);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleProductActive(int productId, bool? makeActive, string? reason)
+    public async Task<IActionResult> ToggleProductActive(int productId, bool? makeActive, string? reason, string? returnUrl)
     {
         var admin = await _userManager.GetUserAsync(User);
         var product = await _db.Products.FindAsync(productId);
@@ -276,7 +460,7 @@ public class AdminController : Controller
         if (product.IsActive == targetActive)
         {
             TempData["SuccessMessage"] = product.IsActive ? "Ürün zaten aktif." : "Ürün zaten pasif.";
-            return RedirectToAction(nameof(Index));
+            return RedirectBack(returnUrl);
         }
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
@@ -287,12 +471,12 @@ public class AdminController : Controller
 
         await _audit.LogAsync(admin.Id, admin.Email!, "Product", product.Id.ToString(), product.IsActive ? "Reactivate" : "Deactivate", trimmedReason);
         TempData["SuccessMessage"] = product.IsActive ? "Ürün yeniden aktifleştirildi." : "Ürün pasif duruma alındı.";
-        return RedirectToAction(nameof(Index));
+        return RedirectBack(returnUrl);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleUserActive(string userId, bool? makeActive, string? reason)
+    public async Task<IActionResult> ToggleUserActive(string userId, bool? makeActive, string? reason, string? returnUrl)
     {
         var admin = await _userManager.GetUserAsync(User);
         var target = await _userManager.FindByIdAsync(userId);
@@ -301,14 +485,14 @@ public class AdminController : Controller
         if (target.Id == admin.Id)
         {
             TempData["ErrorMessage"] = "Kendi yönetici hesabınızı pasif yapamazsınız.";
-            return RedirectToAction(nameof(Index));
+            return RedirectBack(returnUrl);
         }
 
         var targetActive = makeActive ?? !target.IsActive;
         if (target.IsActive == targetActive)
         {
             TempData["SuccessMessage"] = target.IsActive ? "Hesap zaten aktif." : "Hesap zaten pasif.";
-            return RedirectToAction(nameof(Index));
+            return RedirectBack(returnUrl);
         }
 
         var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
@@ -320,7 +504,7 @@ public class AdminController : Controller
 
         await _audit.LogAsync(admin.Id, admin.Email!, "ApplicationUser", target.Id, target.IsActive ? "Reactivate" : "Deactivate", trimmedReason);
         TempData["SuccessMessage"] = target.IsActive ? "Hesap yeniden aktifleştirildi." : "Hesap pasif duruma alındı.";
-        return RedirectToAction(nameof(Index));
+        return RedirectBack(returnUrl);
     }
 
     [HttpPost]
@@ -460,7 +644,7 @@ public class AdminController : Controller
     // Development-only time-shift helper for demonstrating Day 2, expiry, settlement & auto-completion
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DevShiftCampaignHours(int campaignId, int shiftHoursBack, string reason)
+    public async Task<IActionResult> DevShiftCampaignHours(int campaignId, int shiftHoursBack, string reason, string? returnUrl)
     {
         if (!_env.IsDevelopment())
             return NotFound();
@@ -468,7 +652,7 @@ public class AdminController : Controller
         if (shiftHoursBack <= 0 || shiftHoursBack > 240)
         {
             TempData["ErrorMessage"] = "Geçerli bir saat değeri giriniz (1–240).";
-            return RedirectToAction(nameof(Index));
+            return RedirectBack(returnUrl);
         }
 
         var admin = await _userManager.GetUserAsync(User);
@@ -482,6 +666,6 @@ public class AdminController : Controller
         await _audit.LogAsync(admin.Id, admin.Email!, "Campaign", campaign.Id.ToString(), $"DevTimeShift:-{shiftHoursBack}h", string.IsNullOrWhiteSpace(reason) ? "Geliştirme zaman kaydırma testi" : reason.Trim());
 
         TempData["SuccessMessage"] = $"[DEV] Kampanya #{campaign.Id} başlangıç zamanı {shiftHoursBack} saat geri alındı ve yaşam döngüsü çalıştırıldı.";
-        return RedirectToAction(nameof(Index));
+        return RedirectBack(returnUrl);
     }
 }
