@@ -162,9 +162,18 @@ public class AdminController : Controller
         app.ReviewedByUserId = admin.Id;
         app.ReviewedAtUtc = DateTime.UtcNow;
 
-        if (status == SellerApplicationStatus.Approved && !await _userManager.IsInRoleAsync(app.BusinessProfile.User, "Seller"))
+        if (status == SellerApplicationStatus.Approved)
         {
-            await _userManager.AddToRoleAsync(app.BusinessProfile.User, "Seller");
+            if (!await _userManager.IsInRoleAsync(app.BusinessProfile.User, "Seller"))
+            {
+                await _userManager.AddToRoleAsync(app.BusinessProfile.User, "Seller");
+            }
+            if (app.BusinessProfile.VerificationStatus != VerificationStatus.Approved)
+            {
+                app.BusinessProfile.VerificationStatus = VerificationStatus.Approved;
+                app.BusinessProfile.VerificationReviewedByUserId = admin.Id;
+                app.BusinessProfile.VerificationReviewedAtUtc = DateTime.UtcNow;
+            }
         }
 
         _db.Notifications.Add(new Notification

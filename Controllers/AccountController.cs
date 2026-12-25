@@ -315,8 +315,8 @@ public class AccountController : Controller
                     MainAddress = summaryAddress,
                     TaxNumber = null, // Optional legacy column, intentionally not collected during onboarding
                     IntendedProductGroups = isSellerIntent ? model.IntendedProductGroups?.Trim() : null,
-                    VerificationStatus = isDraft ? VerificationStatus.Pending : VerificationStatus.Approved,
-                    VerificationReviewedAtUtc = isDraft ? null : DateTime.UtcNow,
+                    VerificationStatus = (isDraft || isSellerIntent) ? VerificationStatus.Pending : VerificationStatus.Approved,
+                    VerificationReviewedAtUtc = (isDraft || isSellerIntent) ? null : DateTime.UtcNow,
                     CreatedAtUtc = DateTime.UtcNow
                 };
                 _db.BusinessProfiles.Add(profile);
@@ -335,7 +335,7 @@ public class AccountController : Controller
                     profile.IntendedProductGroups = model.IntendedProductGroups?.Trim();
                 profile.UpdatedAtUtc = DateTime.UtcNow;
 
-                if (!isDraft && profile.VerificationStatus == VerificationStatus.Pending)
+                if (!isDraft && !isSellerIntent && profile.VerificationStatus == VerificationStatus.Pending)
                 {
                     profile.VerificationStatus = VerificationStatus.Approved;
                     profile.VerificationReviewedAtUtc = DateTime.UtcNow;
@@ -413,8 +413,8 @@ public class AccountController : Controller
             return RedirectToAction(nameof(CompleteRegistration));
         }
 
-        // Autonomous Seller activation per Product Owner decision (Q1: Option 1):
-        // Admin acts as reactive moderator rather than a pre-launch gatekeeper.
+        // Buyers remain self-service active; Sellers require Admin approval in Admin Panel
+        // so applications and approval decisions are genuinely reviewed and recorded in AdminActionLog.
         if (isSellerIntent && profile is not null)
         {
             var existingApp = profile.SellerApplications
@@ -427,24 +427,18 @@ public class AccountController : Controller
                 {
                     BusinessProfileId = profile.Id,
                     ApplicationNote = string.IsNullOrWhiteSpace(model.IntendedProductGroups)
-                        ? "Satıcı kaydı onboarding sırasında tamamlandı."
+                        ? "Satıcı başvurusu kayıt sırasında gönderildi."
                         : $"Satmak istediği ürünler: {model.IntendedProductGroups.Trim()}",
-                    Status = Enums.SellerApplicationStatus.Approved,
-                    ReviewedAtUtc = DateTime.UtcNow,
+                    Status = Enums.SellerApplicationStatus.Pending,
                     CreatedAtUtc = DateTime.UtcNow
                 });
                 await _db.SaveChangesAsync();
             }
-            else if (existingApp.Status == Enums.SellerApplicationStatus.Pending)
+            else if (existingApp.Status != Enums.SellerApplicationStatus.Approved)
             {
-                existingApp.Status = Enums.SellerApplicationStatus.Approved;
-                existingApp.ReviewedAtUtc = DateTime.UtcNow;
+                existingApp.Status = Enums.SellerApplicationStatus.Pending;
+                existingApp.ReviewedAtUtc = null;
                 await _db.SaveChangesAsync();
-            }
-
-            if (!await _userManager.IsInRoleAsync(user, "Seller"))
-            {
-                await _userManager.AddToRoleAsync(user, "Seller");
             }
         }
 
@@ -455,8 +449,8 @@ public class AccountController : Controller
 
         if (isSellerIntent)
         {
-            TempData["SuccessMessage"] = "Profiliniz tamamlandı ve satıcı hesabınız aktif! Hemen ürün ekleyip kampanya oluşturabilirsiniz.";
-            return RedirectToAction("Index", "Seller");
+            TempData["SuccessMessage"] = "Profiliniz tamamlandı ve satıcı başvurunuz yönetici onayına gönderildi.";
+            return RedirectToAction(nameof(SellerApplicationStatus));
         }
 
         TempData["SuccessMessage"] = "Profiliniz tamamlandı! Kampanyaları inceleyip hemen katılabilirsiniz.";
