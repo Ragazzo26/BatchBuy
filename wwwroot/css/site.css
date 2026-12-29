@@ -1334,3 +1334,140 @@ input[type="radio"] {
         padding: 1.5rem;
     }
 }
+
+/* =========================================================
+   Compact Campaign Purchase Card
+   ========================================================= */
+.bb-purchase-card {
+    background: #fff;
+    border: 1px solid #e6e0da;
+    border-radius: 8px;
+}
+
+.bb-qty-stepper .btn {
+    border-color: #d6cfc8;
+    font-weight: 600;
+    padding: 0.25rem 0.65rem;
+}
+
+.bb-qty-stepper .form-control {
+    border-color: #d6cfc8;
+}
+
+.bb-price-summary {
+    background: #faf7f4;
+    border: 1px solid #efe9e3;
+}
+
+.bb-purchase-btn {
+    height: 38px;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+/* =========================================================
+   Seller Storefront (Official Shop layout reference)
+   ========================================================= */
+.bb-store-header {
+    background: #fff;
+    border: 1px solid #ece7e2;
+    border-radius: 8px;
+    padding: 1.25rem;
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: center;
+}
+
+.bb-store-identity {
+    background: linear-gradient(135deg, #2b2623 0%, #3f3631 100%);
+    border-radius: 8px;
+    padding: 1.15rem;
+    color: #fff;
+}
+
+.bb-store-avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #fff;
+    color: #ee4d2d;
+    font-weight: 800;
+    font-size: 1.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.bb-store-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bb-store-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1.5rem;
+    font-size: 0.88rem;
+}
+
+.bb-store-stat {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.bb-store-tabs {
+    background: #fff;
+    border: 1px solid #ece7e2;
+    border-radius: 6px;
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.bb-store-tab {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 0.85rem 1.1rem;
+    font-size: 0.9rem;
+    color: #3a3430;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+}
+
+.bb-store-tab:hover {
+    color: #ee4d2d;
+}
+
+.bb-store-tab.active {
+    color: #ee4d2d;
+    border-bottom-color: #ee4d2d;
+    font-weight: 600;
+}
+
+.bg-bb-orange {
+    background-color: #ee4d2d !important;
+}
+
+@media (max-width: 991.98px) {
+    .bb-store-header {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .bb-store-stats {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+    }
+}

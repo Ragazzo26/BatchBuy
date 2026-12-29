@@ -43,9 +43,14 @@ public class CampaignController : Controller
             .ThenBy(c => c.ParentCategoryId.HasValue)
             .ThenBy(c => c.Name)
             .ToListAsync();
-        var suppliers = await _db.Campaigns
+        var currentUserId = _userManager.GetUserId(User);
+        var suppliersQuery = _db.Campaigns
             .AsNoTracking()
-            .Where(c => c.Status == CampaignStatus.Active || c.Status == CampaignStatus.Scheduled)
+            .Where(c => c.Status == CampaignStatus.Active || c.Status == CampaignStatus.Scheduled);
+        if (!string.IsNullOrEmpty(currentUserId))
+            suppliersQuery = suppliersQuery.Where(c => c.SellerBusinessProfile.UserId != currentUserId);
+
+        var suppliers = await suppliersQuery
             .Select(c => new { c.SellerBusinessProfileId, c.SellerBusinessProfile.CompanyName })
             .Distinct()
             .OrderBy(x => x.CompanyName)
@@ -60,6 +65,9 @@ public class CampaignController : Controller
             .Include(c => c.DiscountTiers)
             .Include(c => c.Orders)
             .Where(c => c.Status == CampaignStatus.Active || c.Status == CampaignStatus.Scheduled);
+
+        if (!string.IsNullOrEmpty(currentUserId))
+            query = query.Where(c => c.SellerBusinessProfile.UserId != currentUserId);
 
         if (!string.IsNullOrWhiteSpace(search))
         {

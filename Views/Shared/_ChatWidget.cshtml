@@ -1,6 +1,11 @@
 @if (User.Identity?.IsAuthenticated == true)
 {
-    <div id="bbChatRoot" class="bb-chat-root bb-no-print" data-unread-url="@Url.Action("UnreadCount", "Chat")" data-list-url="@Url.Action("Conversations", "Chat")" data-open-url="@Url.Action("Open", "Chat")" data-messages-url="@Url.Action("Messages", "Chat")" data-send-url="@Url.Action("Send", "Chat")">
+    <div id="bbChatRoot" class="bb-chat-root bb-no-print"
+         data-unread-url="@Url.Action("UnreadCount", "Chat")"
+         data-list-url="@Url.Action("Conversations", "Chat")"
+         data-open-url="@Url.Action("Open", "Chat")"
+         data-messages-url="@Url.Action("Messages", "Chat")"
+         data-send-url="@Url.Action("Send", "Chat")">
         <div id="bbChatToken" class="d-none">@Html.AntiForgeryToken()</div>
 
         <!-- Floating Trigger Button (bottom-right) -->
@@ -30,11 +35,12 @@
                         Bir sohbet seçin
                     </div>
                     <div id="bbChatMessages" class="bb-chat-messages">
-                        <div class="text-center text-muted small py-5">Mesajlarınızı görmek için bir konuşma seçin veya sipariş kartındaki <strong>Chat</strong> butonuna tıklayın.</div>
+                        <div class="text-center text-muted small py-5">Mesajlarınızı görmek için bir konuşma seçin veya ürün sayfasındaki <strong>Satıcıya Sor</strong> butonuna tıklayın.</div>
                     </div>
-                    <form id="bbChatForm" class="bb-chat-form d-none">
+                    <div id="bbChatError" class="small text-danger px-2 py-1 border-top bg-danger-subtle d-none" role="alert"></div>
+                    <form id="bbChatForm" class="bb-chat-form d-none" data-ajax-form="true" novalidate>
                         <input type="text" id="bbChatInput" class="form-control form-control-sm" placeholder="Mesajınızı yazın..." maxlength="1500" autocomplete="off" />
-                        <button type="submit" class="btn btn-sm btn-bb px-3" aria-label="Gönder">
+                        <button type="submit" id="bbChatSendBtn" class="btn btn-sm btn-bb px-3 flex-shrink-0" aria-label="Gönder">
                             <i class="bi bi-send-fill" aria-hidden="true"></i>
                         </button>
                     </form>
@@ -55,10 +61,15 @@
             var listEl = document.getElementById('bbChatList');
             var threadHeader = document.getElementById('bbChatThreadHeader');
             var messagesEl = document.getElementById('bbChatMessages');
+            var errorEl = document.getElementById('bbChatError');
             var formEl = document.getElementById('bbChatForm');
             var inputEl = document.getElementById('bbChatInput');
+            var sendBtn = document.getElementById('bbChatSendBtn');
 
             var activeConversationId = null;
+            var isSending = false;
+            var SEND_ICON_HTML = '<i class="bi bi-send-fill" aria-hidden="true"></i>';
+            var SPINNER_HTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
 
             function getCsrf() {
                 var tokenInput = document.querySelector('#bbChatToken input[name="__RequestVerificationToken"]');
@@ -71,9 +82,49 @@
                 return d.innerHTML;
             }
 
+            function showError(msg) {
+                if (!msg) {
+                    errorEl.textContent = '';
+                    errorEl.classList.add('d-none');
+                    return;
+                }
+                errorEl.textContent = msg;
+                errorEl.classList.remove('d-none');
+            }
+
+            function setSendingState(sending) {
+                isSending = sending;
+                sendBtn.disabled = sending;
+                sendBtn.style.pointerEvents = sending ? 'none' : '';
+                sendBtn.innerHTML = sending ? SPINNER_HTML : SEND_ICON_HTML;
+            }
+
+            function appendMessageBubble(m) {
+                var emptyNotice = messagesEl.querySelector('.bb-chat-empty');
+                if (emptyNotice) emptyNotice.remove();
+
+                var wrapper = document.createElement('div');
+                wrapper.className = 'bb-chat-msg ' + (m.isMine ? 'mine' : 'theirs');
+                wrapper.innerHTML =
+                    '<div class="bb-chat-bubble">' + esc(m.body) + '</div>' +
+                    '<div class="bb-chat-time">' + esc(m.sentAt) + (m.isMine ? ' <i class="bi bi-check2-all ms-1" aria-hidden="true"></i>' : '') + '</div>';
+                messagesEl.appendChild(wrapper);
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+
+            async function fetchWithTimeout(url, options, timeoutMs) {
+                var controller = new AbortController();
+                var timer = window.setTimeout(function () { controller.abort(); }, timeoutMs || 15000);
+                try {
+                    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+                } finally {
+                    window.clearTimeout(timer);
+                }
+            }
+
             async function refreshUnread() {
                 try {
-                    var res = await fetch(root.dataset.unreadUrl);
+                    var res = await fetchWithTimeout(root.dataset.unreadUrl, {}, 10000);
                     if (!res.ok) return;
                     var data = await res.json();
                     var c = data.count || 0;
@@ -84,8 +135,8 @@
 
             async function loadConversations(selectId) {
                 try {
-                    var res = await fetch(root.dataset.listUrl);
-                    if (!res.ok) return;
+                    var res = await fetchWithTimeout(root.dataset.listUrl, {}, 10000);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
                     var items = await res.json();
                     if (!items.length) {
                         listEl.innerHTML = '<div class="p-3 text-center text-muted small">Henüz sohbet yok.</div>';
@@ -108,34 +159,32 @@
                         });
                     });
                 } catch (_) {
-                    listEl.innerHTML = '<div class="p-3 text-center text-danger small">Yüklenemedi.</div>';
+                    listEl.innerHTML = '<div class="p-3 text-center text-danger small">Sohbetler yüklenemedi.</div>';
                 }
             }
 
             async function openConversation(convId) {
                 activeConversationId = convId;
+                showError('');
                 try {
-                    var res = await fetch(root.dataset.messagesUrl + '?conversationId=' + encodeURIComponent(convId));
-                    if (!res.ok) return;
+                    var res = await fetchWithTimeout(root.dataset.messagesUrl + '?conversationId=' + encodeURIComponent(convId), {}, 10000);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
                     var data = await res.json();
                     threadHeader.textContent = data.name || 'Sohbet';
                     formEl.classList.remove('d-none');
 
                     if (!data.messages || !data.messages.length) {
-                        messagesEl.innerHTML = '<div class="text-center text-muted small py-4">Henüz mesaj yok. İlk mesajı siz yazın.</div>';
+                        messagesEl.innerHTML = '<div class="bb-chat-empty text-center text-muted small py-4">Henüz mesaj yok. İlk mesajı siz yazın.</div>';
                     } else {
-                        messagesEl.innerHTML = data.messages.map(function (m) {
-                            return '<div class="bb-chat-msg ' + (m.isMine ? 'mine' : 'theirs') + '">' +
-                                '<div class="bb-chat-bubble">' + esc(m.body) + '</div>' +
-                                '<div class="bb-chat-time">' + esc(m.sentAt) + '</div>' +
-                                '</div>';
-                        }).join('');
-                        messagesEl.scrollTop = messagesEl.scrollHeight;
+                        messagesEl.innerHTML = '';
+                        data.messages.forEach(appendMessageBubble);
                     }
                     loadConversations(convId);
                     refreshUnread();
                     inputEl.focus();
-                } catch (_) { }
+                } catch (_) {
+                    showError('Mesajlar yüklenemedi. Lütfen tekrar deneyin.');
+                }
             }
 
             function showPanel() {
@@ -154,36 +203,71 @@
 
             formEl.addEventListener('submit', async function (e) {
                 e.preventDefault();
+                e.stopPropagation();
+
+                if (isSending || !activeConversationId) return;
+
                 var text = inputEl.value.trim();
-                if (!text || !activeConversationId) return;
+                if (!text) return;
+
+                showError('');
+                setSendingState(true);
+
                 var fd = new FormData();
                 fd.append('__RequestVerificationToken', getCsrf());
                 fd.append('conversationId', activeConversationId);
                 fd.append('body', text);
-                inputEl.value = '';
+
                 try {
-                    var res = await fetch(root.dataset.sendUrl, { method: 'POST', body: fd });
-                    if (res.ok) {
-                        await openConversation(activeConversationId);
+                    var res = await fetchWithTimeout(root.dataset.sendUrl, { method: 'POST', body: fd }, 15000);
+                    if (!res.ok) {
+                        var errMsg = 'Mesaj gönderilemedi. Lütfen tekrar deneyin.';
+                        try {
+                            var errData = await res.json();
+                            if (errData && errData.error) errMsg = errData.error;
+                        } catch (_) { }
+                        showError(errMsg);
+                        return;
                     }
-                } catch (_) { }
+
+                    var saved = await res.json();
+                    inputEl.value = '';
+                    appendMessageBubble(saved);
+                    loadConversations(activeConversationId);
+                    inputEl.focus();
+                } catch (err) {
+                    if (err && err.name === 'AbortError') {
+                        showError('Bağlantı zaman aşımına uğradı. Tekrar deneyebilirsiniz.');
+                    } else {
+                        showError('Mesaj gönderilirken ağ hatası oluştu. Tekrar deneyin.');
+                    }
+                } finally {
+                    setSendingState(false);
+                }
             });
 
             window.BatchBuyChat = {
-                openSeller: async function (sellerBusinessProfileId) {
+                openSeller: async function (sellerBusinessProfileId, productContext) {
                     showPanel();
+                    showError('');
                     var fd = new FormData();
                     fd.append('__RequestVerificationToken', getCsrf());
                     fd.append('sellerBusinessProfileId', sellerBusinessProfileId);
                     try {
-                        var res = await fetch(root.dataset.openUrl, { method: 'POST', body: fd });
+                        var res = await fetchWithTimeout(root.dataset.openUrl, { method: 'POST', body: fd }, 10000);
                         var data = await res.json();
                         if (!res.ok) {
                             threadHeader.textContent = data.error || 'Sohbet açılamadı.';
                             return;
                         }
                         await openConversation(data.id);
-                    } catch (_) { }
+                        if (productContext && !inputEl.value) {
+                            inputEl.value = productContext;
+                            inputEl.focus();
+                        }
+                    } catch (_) {
+                        showError('Sohbet başlatılamadı. Lütfen tekrar deneyin.');
+                    }
                 },
                 openConversation: function (convId) {
                     showPanel();
@@ -192,11 +276,22 @@
             };
 
             document.addEventListener('click', function (e) {
+                var askBtn = e.target.closest('.js-ask-seller');
+                if (askBtn) {
+                    e.preventDefault();
+                    var sid = parseInt(askBtn.dataset.sellerId, 10);
+                    var pName = askBtn.dataset.productName || '';
+                    if (sid > 0) {
+                        var ctx = pName ? '[Ürün: ' + pName + '] Merhaba, bu ürün hakkında bilgi almak istiyorum: ' : '';
+                        window.BatchBuyChat.openSeller(sid, ctx);
+                    }
+                    return;
+                }
                 var btn = e.target.closest('.js-open-seller-chat');
                 if (!btn) return;
                 e.preventDefault();
-                var sid = parseInt(btn.dataset.sellerId, 10);
-                if (sid > 0) window.BatchBuyChat.openSeller(sid);
+                var sid2 = parseInt(btn.dataset.sellerId, 10);
+                if (sid2 > 0) window.BatchBuyChat.openSeller(sid2);
             });
 
             refreshUnread();

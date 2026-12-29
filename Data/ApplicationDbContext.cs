@@ -38,6 +38,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<AdminActionLog> AdminActionLogs => Set<AdminActionLog>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<StoreFollow> StoreFollows => Set<StoreFollow>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -510,6 +511,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasOne(x => x.SenderUser)
                 .WithMany()
                 .HasForeignKey(x => x.SenderUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // StoreFollow (Buyer following Seller storefront)
+        builder.Entity<StoreFollow>(e =>
+        {
+            e.HasIndex(x => new { x.FollowerUserId, x.SellerBusinessProfileId }).IsUnique();
+            e.HasIndex(x => x.SellerBusinessProfileId);
+
+            e.HasOne(x => x.FollowerUser)
+                .WithMany()
+                .HasForeignKey(x => x.FollowerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.SellerBusinessProfile)
+                .WithMany()
+                .HasForeignKey(x => x.SellerBusinessProfileId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

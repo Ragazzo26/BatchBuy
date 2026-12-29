@@ -46,6 +46,7 @@ public class BuyerController : Controller
             .Include(o => o.CashbackTransaction)
             .Include(o => o.RefundTransactions)
             .Include(o => o.Shipment)
+            .Include(o => o.Invoice)
             .Include(o => o.Dispute).ThenInclude(d => d!.SellerResponse)
             .Where(o => o.BusinessProfileId == biz.Id)
             .OrderByDescending(o => o.CreatedAtUtc)
@@ -74,6 +75,7 @@ public class BuyerController : Controller
             .Include(o => o.CashbackTransaction)
             .Include(o => o.RefundTransactions)
             .Include(o => o.Shipment)
+            .Include(o => o.Invoice)
             .Include(o => o.Dispute).ThenInclude(d => d!.SellerResponse)
             .Include(o => o.StatusHistory)
             .FirstOrDefaultAsync(o => o.Id == id && o.BusinessProfileId == biz.Id);

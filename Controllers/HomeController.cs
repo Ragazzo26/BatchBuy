@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Claims;
 using BatchBuy.Data;
 using BatchBuy.Enums;
 using BatchBuy.Helpers;
@@ -37,7 +38,8 @@ public class HomeController : Controller
             .OrderBy(c => c.DisplayOrder)
             .ToListAsync();
 
-        var activeCampaigns = await _db.Campaigns
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var activeCampaignsQuery = _db.Campaigns
             .AsNoTracking()
             .Include(c => c.Product).ThenInclude(p => p.Category)
             .Include(c => c.Product).ThenInclude(p => p.Images)
@@ -45,8 +47,12 @@ public class HomeController : Controller
             .Include(c => c.MeasurementUnit)
             .Include(c => c.DiscountTiers)
             .Include(c => c.Orders)
-            .Where(c => c.Status == CampaignStatus.Active)
-            .ToListAsync();
+            .Where(c => c.Status == CampaignStatus.Active);
+
+        if (!string.IsNullOrEmpty(currentUserId))
+            activeCampaignsQuery = activeCampaignsQuery.Where(c => c.SellerBusinessProfile.UserId != currentUserId);
+
+        var activeCampaigns = await activeCampaignsQuery.ToListAsync();
 
         var cards = activeCampaigns.Select(c => MapToCard(c, now)).ToList();
 

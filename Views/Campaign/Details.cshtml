@@ -119,7 +119,10 @@
             </div>
             <h2 class="fw-bold mb-1">@Model.Title</h2>
             <p class="small text-muted mb-3">
-                <i class="bi bi-shop me-1"></i><strong>Tedarikçi:</strong> @Model.SellerBusinessProfile.CompanyName &nbsp;|&nbsp;
+                <i class="bi bi-shop me-1"></i><strong>Tedarikçi:</strong>
+                <a asp-controller="Store" asp-action="Details" asp-route-id="@Model.SellerBusinessProfileId" class="text-dark fw-semibold text-decoration-none">@Model.SellerBusinessProfile.CompanyName</a>
+                <a asp-controller="Store" asp-action="Details" asp-route-id="@Model.SellerBusinessProfileId" class="badge bg-light text-bb-orange border text-decoration-none ms-1">Mağazayı Gör</a>
+                &nbsp;|&nbsp;
                 <strong>Ürün:</strong> @Model.Product.Name
             </p>
 
@@ -175,8 +178,11 @@
             <p class="mb-0">@Model.Description</p>
         </div>
 
-        <div class="bb-card p-4">
-            <h5 class="fw-bold mb-3">Kampanyaya Katıl</h5>
+        <div class="bb-purchase-card p-3 p-md-4">
+            <div class="mb-3">
+                <h2 class="h5 fw-bold mb-1">Kampanyaya Katıl</h2>
+                <p class="small text-muted mb-0">İhtiyacın kadar seç, avantajlı fiyatla satın al.</p>
+            </div>
             @if (Model.Status != CampaignStatus.Active)
             {
                 <div class="alert alert-secondary small mb-0">Bu kampanya şu anda <strong>@Model.Status.ToTurkishLabel()</strong> durumunda olduğu için sipariş alınmamaktadır.</div>
@@ -191,19 +197,24 @@
             }
             else if (User.Identity?.IsAuthenticated != true)
             {
-                <p class="small text-muted">Kampanyaya katılmak veya sepete eklemek için giriş yapmalısınız.</p>
-                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-bb">Giriş Yap</a>
+                <p class="small text-muted mb-3">Kampanyaya katılmak, sepete eklemek veya satıcıya soru sormak için giriş yapmalısınız.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-bb bb-purchase-btn">Giriş Yap</a>
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-link text-muted text-decoration-none bb-purchase-btn">
+                        <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Satıcıya Sor
+                    </a>
+                </div>
             }
             else if (isOwn)
             {
-                <div class="alert alert-info small mb-0">Kendi oluşturduğunuz kampanyaya katılamazsınız.</div>
+                <div class="alert alert-light border small mb-0">Kendi oluşturduğunuz kampanyanın önizlemesini görüntülüyorsunuz.</div>
             }
             else if (existingOrder is not null)
             {
                 <div class="alert alert-info small mb-2">
                     Bu kampanyada bekleyen <strong>#@existingOrder.Id</strong> numaralı rezervasyonunuz bulunuyor (Durum: <strong>@existingOrder.Status.ToTurkishLabel()</strong>).
                 </div>
-                <a asp-controller="Checkout" asp-action="Pay" asp-route-orderId="@existingOrder.Id" class="btn btn-sm btn-bb">Ödemeyi Tamamla</a>
+                <a asp-controller="Checkout" asp-action="Pay" asp-route-orderId="@existingOrder.Id" class="btn btn-bb bb-purchase-btn">Ödemeyi Tamamla</a>
             }
             else if (currentBiz is null)
             {
@@ -218,58 +229,169 @@
             else if (!currentBiz.Addresses.Any(a => a.IsActive))
             {
                 <div class="alert alert-warning small mb-2">Sipariş vermek için önce bir teslimat adresi eklemelisiniz.</div>
-                <a asp-controller="Business" asp-action="Profile" class="btn btn-sm btn-bb-outline">Adres Ekle</a>
+                <a asp-controller="Business" asp-action="Profile" asp-route-section="hesabim" asp-route-tab="adresler" class="btn btn-sm btn-bb-outline">Adres Ekle</a>
             }
             else
             {
                 @if (previousOrderCount > 0)
                 {
-                    <div class="alert alert-light border small mb-3">
-                        Bu kampanyada <strong>@previousOrderCount önceki siparişiniz</strong> bulunuyor. Stok uygun olduğu sürece yeni sipariş verebilirsiniz.
-                        <a asp-controller="Buyer" asp-action="Index" class="fw-semibold ms-1">Siparişlerimi Gör</a>
+                    <div class="small text-muted bg-light border rounded px-3 py-2 mb-3">
+                        Bu kampanyada <strong>@previousOrderCount önceki siparişiniz</strong> bulunuyor.
+                        <a asp-controller="Business" asp-action="Profile" asp-route-section="siparislerim" class="fw-semibold text-bb-orange text-decoration-none ms-1">Siparişlerimi Gör</a>
                     </div>
                 }
-                <form asp-controller="Cart" asp-action="Add" method="post">
+                <form asp-controller="Cart" asp-action="Add" method="post" id="bbPurchaseForm"
+                      data-unit-price="@Model.CampaignUnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                      data-discount="@currentDiscount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                      data-unit-symbol="@Model.MeasurementUnit.Symbol">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="campaignId" value="@Model.Id" />
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Adet (@Model.MeasurementUnit.Symbol)</label>
-                            <input type="number" name="quantity" class="form-control" min="@Model.MinPurchaseQuantity" max="@maxValid" step="@Model.MinPurchaseQuantity" value="@Model.MinPurchaseQuantity" required />
-                            <div class="form-text">En fazla geçerli: @maxValid @Model.MeasurementUnit.Symbol</div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-5 col-md-4">
+                            <label for="purchaseQty" class="form-label small fw-semibold mb-1">Miktar (@Model.MeasurementUnit.Symbol)</label>
+                            <div class="input-group input-group-sm bb-qty-stepper">
+                                <button type="button" class="btn btn-outline-secondary" id="qtyMinus" aria-label="Azalt">−</button>
+                                <input type="number" id="purchaseQty" name="quantity" class="form-control text-center fw-semibold"
+                                       min="@Model.MinPurchaseQuantity" max="@maxValid" step="@Model.MinPurchaseQuantity" value="@Model.MinPurchaseQuantity" required />
+                                <button type="button" class="btn btn-outline-secondary" id="qtyPlus" aria-label="Artır">+</button>
+                            </div>
+                            <div class="form-text mt-1" style="font-size:0.74rem;">Maks. geçerli: @maxValid @Model.MeasurementUnit.Symbol</div>
                         </div>
-                        <div class="col-md-8">
-                            <label class="form-label small fw-semibold">Teslimat Adresi</label>
-                            <select name="deliveryAddressId" class="form-select" required>
+                        <div class="col-sm-7 col-md-8">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="purchaseAddr" class="form-label small fw-semibold mb-0">Teslimat Adresi</label>
+                                <a asp-controller="Business" asp-action="Profile" asp-route-section="hesabim" asp-route-tab="adresler" class="text-muted text-decoration-none" style="font-size:0.74rem;">Adresleri Yönet</a>
+                            </div>
+                            <select id="purchaseAddr" name="deliveryAddressId" class="form-select form-select-sm" required>
                                 @foreach (var addr in currentBiz.Addresses.Where(a => a.IsActive))
                                 {
                                     <option value="@addr.Id" selected="@addr.IsDefault">@addr.Title (@addr.District/@addr.City)</option>
                                 }
                             </select>
                         </div>
-                        @if (phase != CampaignPhase.Day1)
-                        {
-                            <div class="col-12">
-                                <div class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu aşamada yeni alıcılar yalnızca doğrudan ödeme yapabilir.</div>
-                            </div>
-                        }
-                        <div class="col-12 d-flex flex-wrap gap-2">
-                            <button type="submit" name="submitMode" value="payNow" class="btn btn-bb px-4">
-                                <i class="bi bi-credit-card me-1" aria-hidden="true"></i>Hemen Katıl ve Öde
-                            </button>
-                            @if (phase == CampaignPhase.Day1)
-                            {
-                                <button type="submit" name="submitMode" value="reserveNow" class="btn btn-bb-outline">
-                                    Ücretsiz Rezerve Et
-                                </button>
-                            }
-                            <button type="submit" name="submitMode" value="cart" class="btn btn-outline-secondary">
-                                <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Sepete Ekle
-                            </button>
+                    </div>
+
+                    <!-- Dynamic Price Summary -->
+                    <div class="bb-price-summary rounded p-3 mb-3 small">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Güncel Birim Fiyat</span>
+                            <span id="sumUnitPrice" class="fw-medium">@CurrencyHelper.FormatTry(currentPrice) / @Model.MeasurementUnit.Symbol</span>
                         </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Uygulanan İndirim</span>
+                            <span id="sumDiscount" class="text-success fw-semibold">%@currentDiscount.ToString("N2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Seçilen Miktar</span>
+                            <span id="sumQty" class="fw-medium">@Model.MinPurchaseQuantity @Model.MeasurementUnit.Symbol</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-baseline border-top pt-2">
+                            <span class="fw-semibold">Tahmini Toplam</span>
+                            <span id="sumTotal" class="fs-5 fw-bold text-bb-orange">@CurrencyHelper.FormatTry(currentPrice * Model.MinPurchaseQuantity)</span>
+                        </div>
+                    </div>
+
+                    @if (phase != CampaignPhase.Day1)
+                    {
+                        <div class="small text-muted mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Bu aşamada yeni alıcılar yalnızca doğrudan ödeme yapabilir.</div>
+                    }
+
+                    <!-- Unified Action Group -->
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="submit" name="submitMode" value="payNow" class="btn btn-bb bb-purchase-btn flex-grow-1 flex-sm-grow-0">
+                            <i class="bi bi-credit-card me-1" aria-hidden="true"></i>Hemen Katıl ve Öde
+                        </button>
+                        @if (phase == CampaignPhase.Day1)
+                        {
+                            <button type="submit" name="submitMode" value="reserveNow" class="btn btn-outline-secondary bb-purchase-btn">
+                                Ücretsiz Rezerve Et
+                            </button>
+                        }
+                        <button type="submit" name="submitMode" value="cart" class="btn btn-light border bb-purchase-btn">
+                            <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Sepete Ekle
+                        </button>
+                        <button type="button" class="btn btn-link text-muted text-decoration-none bb-purchase-btn js-ask-seller"
+                                data-seller-id="@Model.SellerBusinessProfileId"
+                                data-product-name="@Model.Product.Name"
+                                data-campaign-url="@Context.Request.Path">
+                            <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Satıcıya Sor
+                        </button>
                     </div>
                 </form>
             }
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('bbPurchaseForm');
+            var qtyInput = document.getElementById('purchaseQty');
+            var minusBtn = document.getElementById('qtyMinus');
+            var plusBtn = document.getElementById('qtyPlus');
+            var sumUnit = document.getElementById('sumUnitPrice');
+            var sumDiscount = document.getElementById('sumDiscount');
+            var sumQty = document.getElementById('sumQty');
+            var sumTotal = document.getElementById('sumTotal');
+
+            if (!form || !qtyInput) return;
+
+            var listUnitPrice = parseFloat(form.dataset.unitPrice || '0');
+            var discountPct = parseFloat(form.dataset.discount || '0');
+            var unitSymbol = form.dataset.unitSymbol || '';
+            var minQty = parseInt(qtyInput.min || '1', 10);
+            var maxQty = parseInt(qtyInput.max || String(minQty), 10);
+            var stepQty = parseInt(qtyInput.step || '1', 10);
+
+            var fmt = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            function roundMoney(v) {
+                return Math.round((v + Number.EPSILON) * 100) / 100;
+            }
+
+            function updateSummary() {
+                var qty = parseInt(qtyInput.value || String(minQty), 10);
+                if (isNaN(qty) || qty < minQty) qty = minQty;
+                if (qty > maxQty) qty = maxQty;
+
+                var effectiveUnit = roundMoney(listUnitPrice * (1 - discountPct / 100));
+                var total = roundMoney(effectiveUnit * qty);
+
+                if (sumUnit) sumUnit.textContent = fmt.format(effectiveUnit) + ' ₺ / ' + unitSymbol;
+                if (sumDiscount) sumDiscount.textContent = '%' + fmt.format(discountPct);
+                if (sumQty) sumQty.textContent = qty + ' ' + unitSymbol;
+                if (sumTotal) sumTotal.textContent = fmt.format(total) + ' ₺';
+            }
+
+            if (minusBtn) {
+                minusBtn.addEventListener('click', function () {
+                    var current = parseInt(qtyInput.value || String(minQty), 10);
+                    qtyInput.value = Math.max(minQty, current - stepQty);
+                    updateSummary();
+                });
+            }
+
+            if (plusBtn) {
+                plusBtn.addEventListener('click', function () {
+                    var current = parseInt(qtyInput.value || String(minQty), 10);
+                    qtyInput.value = Math.min(maxQty, current + stepQty);
+                    updateSummary();
+                });
+            }
+
+            qtyInput.addEventListener('input', updateSummary);
+            qtyInput.addEventListener('change', function () {
+                var val = parseInt(qtyInput.value || String(minQty), 10);
+                if (isNaN(val) || val < minQty) val = minQty;
+                if (val > maxQty) val = maxQty;
+                var snapped = Math.floor((val - minQty) / stepQty) * stepQty + minQty;
+                qtyInput.value = Math.min(maxQty, Math.max(minQty, snapped));
+                updateSummary();
+            });
+
+            updateSummary();
+        })();
+    </script>
+}

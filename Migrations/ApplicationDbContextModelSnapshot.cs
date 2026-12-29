@@ -1508,6 +1508,34 @@ namespace BatchBuy.Migrations
                     b.ToTable("Shipments");
                 });
 
+            modelBuilder.Entity("BatchBuy.Models.StoreFollow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FollowerUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("SellerBusinessProfileId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SellerBusinessProfileId");
+
+                    b.HasIndex("FollowerUserId", "SellerBusinessProfileId")
+                        .IsUnique();
+
+                    b.ToTable("StoreFollows");
+                });
+
             modelBuilder.Entity("BatchBuy.Models.VerificationDocument", b =>
                 {
                     b.Property<int>("Id")
@@ -2003,6 +2031,25 @@ namespace BatchBuy.Migrations
                         .IsRequired();
 
                     b.Navigation("CampaignOrder");
+                });
+
+            modelBuilder.Entity("BatchBuy.Models.StoreFollow", b =>
+                {
+                    b.HasOne("BatchBuy.Models.ApplicationUser", "FollowerUser")
+                        .WithMany()
+                        .HasForeignKey("FollowerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BatchBuy.Models.BusinessProfile", "SellerBusinessProfile")
+                        .WithMany()
+                        .HasForeignKey("SellerBusinessProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FollowerUser");
+
+                    b.Navigation("SellerBusinessProfile");
                 });
 
             modelBuilder.Entity("BatchBuy.Models.VerificationDocument", b =>

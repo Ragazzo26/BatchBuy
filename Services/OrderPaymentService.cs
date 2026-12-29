@@ -109,7 +109,7 @@ public class OrderPaymentService
         if (!campaign.SellerBusinessProfile.User.IsActive)
             return new OperationResult(false, "Satıcı hesabı askıda olduğu için yeni rezervasyon alınamıyor.");
 
-        if (campaign.SellerBusinessProfileId == businessProfileId)
+        if (campaign.SellerBusinessProfileId == businessProfileId || campaign.SellerBusinessProfile.UserId == business.UserId)
             return new OperationResult(false, "Kendi kampanyanıza katılamazsınız.");
 
         var phase = _discountService.GetCampaignPhase(campaign, now);
@@ -205,7 +205,7 @@ public class OrderPaymentService
         if (!campaign.SellerBusinessProfile.User.IsActive)
             return new OperationResult(false, "Satıcı hesabı askıda olduğu için yeni ödeme alınamıyor.");
 
-        if (campaign.SellerBusinessProfileId == businessProfileId)
+        if (campaign.SellerBusinessProfileId == businessProfileId || campaign.SellerBusinessProfile.UserId == business.UserId)
             return new OperationResult(false, "Kendi kampanyanıza katılamazsınız.");
 
         var phase = _discountService.GetCampaignPhase(campaign, now);
@@ -416,7 +416,10 @@ public class OrderPaymentService
                     return new OperationResult(false, "Bu ürün yönetici tarafından devre dışı bırakıldığı için ödeme alınamıyor.");
 
                 if (!campaign.SellerBusinessProfile.User.IsActive)
-                    return new OperationResult(false, "Satıcı hesabı askıda olduğu için ödeme alınamıyor.");
+                    return new OperationResult(false, "Satıcı hesabı askıda olduğu için yeni ödeme alınamıyor.");
+
+                if (campaign.SellerBusinessProfileId == businessProfileId || campaign.SellerBusinessProfile.UserId == order.BusinessProfile.UserId)
+                    return new OperationResult(false, "Kendi ürününüzü satın alamazsınız.");
 
                 if (order.Status == OrderStatus.Reserved && now >= campaign.BookingExpiryUtc)
                     return new OperationResult(false, "Rezervasyon süresi (48 saat) dolduğu için ödeme alınamaz.");

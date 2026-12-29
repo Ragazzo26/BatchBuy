@@ -11,8 +11,8 @@
       return;
     }
 
-    // Prevent rapid repeated clicks on the same form while submitting
-    if (form.classList.contains("js-featured-form")) return; // handled by AJAX
+    // Prevent rapid repeated clicks on the same form while submitting (skip AJAX forms)
+    if (form.classList.contains("js-featured-form") || form.dataset.ajaxForm === "true") return;
     if (form.dataset.submitting === "true") {
       e.preventDefault();
       return;

@@ -1,0 +1,311 @@
+@model BatchBuy.ViewModels.StoreDetailsViewModel
+@{
+    ViewData["Title"] = Model.Seller.CompanyName;
+    var seller = Model.Seller;
+    string TabUrl(string t) => Url.Action("Details", "Store", new { id = seller.Id, tab = t })!;
+    string Initials = string.IsNullOrWhiteSpace(seller.CompanyName)
+        ? "M"
+        : string.Concat(seller.CompanyName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+}
+
+<!-- Store Header (Samsung/Shopee Official Shop layout reference, BatchBuy identity) -->
+<section class="bb-store-header mb-3">
+    <div class="bb-store-identity">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="bb-store-avatar flex-shrink-0">
+                @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+                {
+                    <img src="@Model.AvatarUrl" alt="@seller.CompanyName" width="68" height="68" />
+                }
+                else
+                {
+                    <span>@Initials</span>
+                }
+            </div>
+            <div class="min-w-0">
+                <h1 class="h5 fw-bold text-white mb-1 text-truncate">@seller.CompanyName</h1>
+                <div class="d-flex align-items-center flex-wrap gap-2 small">
+                    @if (Model.IsVerifiedSeller)
+                    {
+                        <span class="badge bg-bb-orange text-white"><i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i>Onaylı Satıcı</span>
+                    }
+                    <span class="text-white-50">@seller.BusinessType</span>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.IsOwner)
+        {
+            <div class="d-flex gap-2 flex-wrap">
+                <a asp-controller="Seller" asp-action="Index" class="btn btn-sm btn-bb flex-fill">
+                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Mağazayı Yönet
+                </a>
+                <a asp-controller="Seller" asp-action="Products" class="btn btn-sm btn-outline-light flex-fill">
+                    <i class="bi bi-box-seam me-1" aria-hidden="true"></i>Ürünler
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex gap-2">
+                @if (Model.IsAuthenticated)
+                {
+                    <form asp-action="ToggleFollow" method="post" class="flex-fill">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="sellerId" value="@seller.Id" />
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                        <button type="submit" class="btn btn-sm w-100 @(Model.IsFollowing ? "btn-light text-dark" : "btn-outline-light")">
+                            <i class="bi @(Model.IsFollowing ? "bi-check-lg" : "bi-plus-lg") me-1" aria-hidden="true"></i>@(Model.IsFollowing ? "Takip Ediliyor" : "Mağazayı Takip Et")
+                        </button>
+                    </form>
+                    <button type="button" class="btn btn-sm btn-outline-light flex-fill js-open-seller-chat" data-seller-id="@seller.Id">
+                        <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Satıcıya Mesaj Gönder
+                    </button>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-sm btn-outline-light flex-fill">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Mağazayı Takip Et
+                    </a>
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-sm btn-outline-light flex-fill">
+                        <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Satıcıya Mesaj Gönder
+                    </a>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="bb-store-stats">
+        <div class="bb-store-stat">
+            <i class="bi bi-shop text-muted" aria-hidden="true"></i>
+            <span class="text-muted">Ürünler:</span>
+            <strong class="text-bb-orange">@Model.TotalActiveProducts</strong>
+        </div>
+        <div class="bb-store-stat">
+            <i class="bi bi-people text-muted" aria-hidden="true"></i>
+            <span class="text-muted">Takipçiler:</span>
+            <strong class="text-bb-orange">@Model.FollowerCount</strong>
+        </div>
+        <div class="bb-store-stat">
+            <i class="bi bi-person-plus text-muted" aria-hidden="true"></i>
+            <span class="text-muted">Takip Edilenler:</span>
+            <strong class="text-bb-orange">@Model.FollowingCount</strong>
+        </div>
+        <div class="bb-store-stat">
+            <i class="bi bi-megaphone text-muted" aria-hidden="true"></i>
+            <span class="text-muted">Aktif Kampanya:</span>
+            <strong class="text-bb-orange">@Model.ActiveCampaignCount</strong>
+        </div>
+        @if (Model.ChatResponseRatePercent.HasValue)
+        {
+            <div class="bb-store-stat">
+                <i class="bi bi-chat-left-text text-muted" aria-hidden="true"></i>
+                <span class="text-muted">Sohbet Yanıt Oranı:</span>
+                <strong class="text-bb-orange">%@Model.ChatResponseRatePercent.Value</strong>
+            </div>
+        }
+        <div class="bb-store-stat">
+            <i class="bi bi-calendar3 text-muted" aria-hidden="true"></i>
+            <span class="text-muted">Katılım Tarihi:</span>
+            <strong class="text-bb-orange">@TurkeyTimeHelper.FormatIstanbulDate(Model.JoinedAtUtc)</strong>
+        </div>
+        <div class="bb-store-stat">
+            <i class="bi bi-shield-check text-muted" aria-hidden="true"></i>
+            <span class="text-muted">Satıcı Durumu:</span>
+            <strong class="text-success">@(Model.IsVerifiedSeller ? "Onaylandı" : seller.VerificationStatus.ToTurkishLabel())</strong>
+        </div>
+    </div>
+</section>
+
+@if (Model.IsOwner)
+{
+    <div class="alert alert-light border small d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <span><i class="bi bi-eye me-1 text-bb-orange" aria-hidden="true"></i>Mağazanızın müşteri görünümünü inceliyorsunuz. Kendi ürünlerinizi satın alamaz veya takip edemezsiniz.</span>
+        <div class="d-flex gap-2">
+            <a asp-controller="Seller" asp-action="CreateCampaign" class="btn btn-sm btn-bb">Yeni Kampanya</a>
+            <a asp-controller="Business" asp-action="Profile" asp-route-section="hesabim" asp-route-tab="isletme" class="btn btn-sm btn-outline-secondary">Bilgileri Düzenle</a>
+        </div>
+    </div>
+}
+
+<!-- Horizontal Store Navigation Tabs -->
+<nav class="bb-store-tabs mb-4" aria-label="Mağaza bölümleri">
+    <a href="@TabUrl("anasayfa")" class="bb-store-tab @(Model.ActiveTab == "anasayfa" ? "active" : "")">Ana Sayfa</a>
+    <a href="@TabUrl("urunler")" class="bb-store-tab @(Model.ActiveTab == "urunler" ? "active" : "")">Tüm Ürünler (@Model.ActiveCampaignCount)</a>
+    <a href="@TabUrl("kampanyalar")" class="bb-store-tab @(Model.ActiveTab == "kampanyalar" ? "active" : "")">Kampanyalar (@Model.ActiveCampaignCount)</a>
+    <a href="@TabUrl("kategoriler")" class="bb-store-tab @(Model.ActiveTab == "kategoriler" ? "active" : "")">Kategoriler (@Model.Categories.Count)</a>
+    <a href="@TabUrl("degerlendirmeler")" class="bb-store-tab @(Model.ActiveTab == "degerlendirmeler" ? "active" : "")">Değerlendirmeler</a>
+    <a href="@TabUrl("hakkinda")" class="bb-store-tab @(Model.ActiveTab == "hakkinda" ? "active" : "")">Mağaza Hakkında</a>
+</nav>
+
+<!-- Tab Content -->
+@if (Model.ActiveTab == "anasayfa")
+{
+    @if (!Model.ActiveCampaigns.Any())
+    {
+        <div class="bb-card p-5 text-center text-muted">
+            <img src="~/images/illustrations/empty-campaigns.svg" alt="" width="150" height="116" class="mb-2" />
+            <div>Bu mağazada henüz aktif kampanya veya ürün bulunmuyor.</div>
+        </div>
+    }
+    else
+    {
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold text-uppercase mb-0 text-muted">Öne Çıkan Kampanyalar</h2>
+                <a href="@TabUrl("kampanyalar")" class="small text-bb-orange text-decoration-none fw-semibold">Tümünü Gör <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            </div>
+            <div class="row g-3">
+                @foreach (var c in Model.FeaturedCampaigns)
+                {
+                    <partial name="_CampaignCard" model="c" />
+                }
+            </div>
+        </div>
+
+        @if (Model.PopularCampaigns.Any())
+        {
+            <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h6 fw-bold text-uppercase mb-0 text-muted">Popüler Ürünler</h2>
+                    <a href="@TabUrl("urunler")" class="small text-bb-orange text-decoration-none fw-semibold">Tümünü Gör <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                </div>
+                <div class="row g-3">
+                    @foreach (var c in Model.PopularCampaigns)
+                    {
+                        <partial name="_CampaignCard" model="c" />
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold text-uppercase mb-0 text-muted">Yeni Eklenenler</h2>
+            </div>
+            <div class="row g-3">
+                @foreach (var c in Model.NewestProducts)
+                {
+                    <partial name="_CampaignCard" model="c" />
+                }
+            </div>
+        </div>
+    }
+}
+else if (Model.ActiveTab == "urunler")
+{
+    <form method="get" asp-action="Details" asp-route-id="@seller.Id" class="bb-card p-3 mb-3">
+        <input type="hidden" name="tab" value="urunler" />
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold mb-1">Ürün Ara</label>
+                <input type="text" name="q" value="@Model.Search" class="form-control form-control-sm" placeholder="Ürün veya kampanya adı..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Kategori</label>
+                <select name="categoryId" class="form-select form-select-sm">
+                    <option value="">Tüm Kategoriler</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat.CategoryId" selected="@(Model.CategoryId == cat.CategoryId)">@cat.Name (@cat.ProductCount)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Sırala</label>
+                <select name="sort" class="form-select form-select-sm">
+                    <option value="newest" selected="@(Model.Sort == "newest")">En Yeniler</option>
+                    <option value="oldest" selected="@(Model.Sort == "oldest")">En Eskiler</option>
+                    <option value="priceasc" selected="@(Model.Sort == "priceasc")">Fiyat: Artan</option>
+                    <option value="pricedesc" selected="@(Model.Sort == "pricedesc")">Fiyat: Azalan</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-sm btn-bb w-100">Ara</button>
+            </div>
+        </div>
+    </form>
+
+    @if (!Model.AllProducts.Any())
+    {
+        <div class="bb-card p-5 text-center text-muted">Filtrelerinize uygun ürün bulunamadı.</div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var c in Model.AllProducts)
+            {
+                <partial name="_CampaignCard" model="c" />
+            }
+        </div>
+    }
+}
+else if (Model.ActiveTab == "kampanyalar")
+{
+    @if (!Model.ActiveCampaigns.Any())
+    {
+        <div class="bb-card p-5 text-center text-muted">Aktif kampanya bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var c in Model.ActiveCampaigns)
+            {
+                <partial name="_CampaignCard" model="c" />
+            }
+        </div>
+    }
+}
+else if (Model.ActiveTab == "kategoriler")
+{
+    @if (!Model.Categories.Any())
+    {
+        <div class="bb-card p-5 text-center text-muted">Henüz kategori bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var cat in Model.Categories)
+            {
+                <div class="col-6 col-md-4 col-lg-3">
+                    <a asp-action="Details" asp-route-id="@seller.Id" asp-route-tab="urunler" asp-route-categoryId="@cat.CategoryId"
+                       class="bb-card p-3 text-decoration-none text-dark d-flex justify-content-between align-items-center h-100">
+                        <span class="fw-semibold small">@cat.Name</span>
+                        <span class="badge bg-light text-dark border">@cat.ProductCount</span>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+}
+else if (Model.ActiveTab == "degerlendirmeler")
+{
+    <div class="bb-card p-5 text-center text-muted">
+        <i class="bi bi-star fs-1 text-muted mb-2 d-block" aria-hidden="true"></i>
+        <div class="fw-semibold mb-1">Henüz değerlendirme bulunmuyor</div>
+        <div class="small">Tamamlanan siparişlerden sonra alıcı değerlendirmeleri burada görüntülenecektir.</div>
+    </div>
+}
+else if (Model.ActiveTab == "hakkinda")
+{
+    <div class="bb-card p-4">
+        <h2 class="h5 fw-bold mb-3">@seller.CompanyName Hakkında</h2>
+        <div class="row g-3 small">
+            <div class="col-md-6">
+                <div class="text-muted">Faaliyet Alanı</div>
+                <div class="fw-semibold mb-3">@seller.BusinessType</div>
+                @if (!string.IsNullOrWhiteSpace(seller.IntendedProductGroups))
+                {
+                    <div class="text-muted">Ürün Grupları</div>
+                    <div class="fw-semibold">@seller.IntendedProductGroups</div>
+                }
+            </div>
+            <div class="col-md-6">
+                <div class="text-muted">Katılım Tarihi</div>
+                <div class="fw-semibold mb-3">@TurkeyTimeHelper.FormatIstanbulDate(Model.JoinedAtUtc)</div>
+                <div class="text-muted">Satıcı Durumu</div>
+                <div class="fw-semibold text-success">@(Model.IsVerifiedSeller ? "Onaylandı" : seller.VerificationStatus.ToTurkishLabel())</div>
+            </div>
+        </div>
+    </div>
+}
