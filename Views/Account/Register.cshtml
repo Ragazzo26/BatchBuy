@@ -1,50 +1,58 @@
 @{
+    Layout = "_AuthLayout";
     ViewData["Title"] = "Kayıt Ol";
 }
 
-<div class="row justify-content-center py-3 py-md-4">
-    <div class="col-lg-8">
+<div class="bb-auth-grid">
+    <!-- Left Section: Branding & Introduction -->
+    <div class="bb-auth-brand text-center">
+        <img src="~/images/general/batchbuy-cart-icon.png" asp-append-version="true" alt="BatchBuy" class="bb-auth-illustration mb-4" width="210" height="164" />
+        <h1 class="h3 fw-bold mb-2">Birlikte Al, Daha Avantajlı Fiyatlarla Kazan!</h1>
+        <p class="text-muted mb-3 mx-auto" style="max-width:420px;">
+            BatchBuy ile diğer alıcılarla bir araya gel, grup satın alma fırsatlarından yararlan ve daha avantajlı fiyatlarla alışveriş yap.
+        </p>
+        <div class="small text-muted">
+            BatchBuy'in grup satın alma sistemini keşfedin.
+            <a asp-controller="Home" asp-action="HowItWorks" class="text-bb-orange fw-semibold text-decoration-none d-inline-block mt-1">
+                BatchBuy Nasıl Çalışır? Daha Fazla Bilgi Edinin →
+            </a>
+        </div>
+    </div>
+
+    <!-- Right Section: Role Selection Card -->
+    <div class="bb-auth-card">
         <div class="text-center mb-4">
-            <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:44px;width:auto;object-fit:contain;" class="mb-3" width="132" height="44" />
-            <h1 class="h3 fw-bold mb-2">BatchBuy'e nasıl katılmak istiyorsunuz?</h1>
-            <p class="small text-muted mb-0">Hesabınızı birkaç adımda oluşturun.</p>
+            <h2 class="h4 fw-bold mb-1">Aramıza Katılın</h2>
+            <p class="small text-muted mb-0">BatchBuy dünyasını keşfetmek için hemen hesap oluşturun.</p>
         </div>
 
-        <div class="row g-4 align-items-stretch">
-            <div class="col-md-6">
-                <div class="bb-card p-4 h-100 d-flex flex-column justify-content-between role-choice-card">
-                    <div>
-                        <div class="role-choice-icon mb-3">
-                            <i class="bi bi-bag-check" aria-hidden="true"></i>
-                        </div>
-                        <h2 class="h4 fw-bold mb-2">Alıcı</h2>
-                        <p class="text-muted small mb-4">
-                            Toplu alım kampanyalarına katılarak işletmeniz için avantajlı fiyatlarla ürün alın.
-                        </p>
-                    </div>
-                    <a asp-action="RegisterBuyer" class="btn btn-bb w-100 py-2">Alıcı Olarak Devam Et</a>
+        <div class="d-flex flex-column gap-3">
+            <a asp-action="RegisterBuyer" class="bb-auth-role-option">
+                <div class="role-choice-icon flex-shrink-0">
+                    <i class="bi bi-bag-check" aria-hidden="true"></i>
                 </div>
-            </div>
+                <div class="text-start flex-grow-1">
+                    <div class="fw-bold text-dark">Alıcı Olarak Katıl</div>
+                    <div class="small text-muted">Kampanyalara katılın ve avantajlı fiyatlarla alın.</div>
+                </div>
+                <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+            </a>
 
-            <div class="col-md-6">
-                <div class="bb-card p-4 h-100 d-flex flex-column justify-content-between role-choice-card">
-                    <div>
-                        <div class="role-choice-icon role-choice-icon-dark mb-3">
-                            <i class="bi bi-shop" aria-hidden="true"></i>
-                        </div>
-                        <h2 class="h4 fw-bold mb-2">Satıcı</h2>
-                        <p class="text-muted small mb-4">
-                            Ürünlerinizi işletmelere sunun ve toplu alım kampanyaları oluşturun.
-                        </p>
-                    </div>
-                    <a asp-action="RegisterSeller" class="btn btn-bb-outline w-100 py-2">Satıcı Olarak Devam Et</a>
+            <a asp-action="RegisterSeller" class="bb-auth-role-option">
+                <div class="role-choice-icon role-choice-icon-dark flex-shrink-0">
+                    <i class="bi bi-shop" aria-hidden="true"></i>
                 </div>
-            </div>
+                <div class="text-start flex-grow-1">
+                    <div class="fw-bold text-dark">Satıcı Olarak Katıl</div>
+                    <div class="small text-muted">Ürünlerinizi sunun ve toplu kampanya oluşturun.</div>
+                </div>
+                <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+            </a>
         </div>
 
         <p class="small text-center text-muted mt-4 mb-0">
             Zaten hesabınız var mı?
-            <a asp-action="Login" class="text-bb-orange fw-semibold text-decoration-none">Giriş Yapın</a>
+            <a asp-action="Login" class="text-bb-orange fw-semibold text-decoration-none">Giriş Yap</a>
         </p>
     </div>
 </div>

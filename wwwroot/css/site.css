@@ -1268,3 +1268,69 @@ input[type="radio"] {
         border-bottom: 1px solid #ece7e2;
     }
 }
+
+/* =========================================================
+   Clean Standalone Auth Layout (Tokopedia-inspired structure)
+   ========================================================= */
+.bb-auth-body {
+    background: #fafafa;
+}
+
+.bb-auth-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 440px);
+    gap: 3rem;
+    align-items: center;
+    max-width: 1020px;
+    margin: 0 auto;
+}
+
+.bb-auth-illustration {
+    max-width: 220px;
+    height: auto;
+}
+
+.bb-auth-card {
+    background: #fff;
+    border: 1px solid #ede8e3;
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.05);
+    padding: 2rem;
+    width: 100%;
+    max-width: 440px;
+}
+
+.bb-auth-role-option {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1rem;
+    border: 1px solid #e5ddd5;
+    border-radius: 8px;
+    text-decoration: none;
+    background: #fff;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.bb-auth-role-option:hover {
+    border-color: #ee4d2d;
+    background: #fffaf7;
+}
+
+@media (max-width: 991.98px) {
+    .bb-auth-grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+        justify-items: center;
+    }
+
+    .bb-auth-brand {
+        order: 2;
+        padding-bottom: 1rem;
+    }
+
+    .bb-auth-card {
+        order: 1;
+        padding: 1.5rem;
+    }
+}

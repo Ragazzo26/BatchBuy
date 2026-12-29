@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - BatchBuy</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="~/images/general/batchbuy-favicon.png" asp-append-version="true" />
+    <link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bb-auth-body d-flex flex-column min-vh-100">
+    <header class="bb-auth-header py-4 text-center">
+        <a asp-controller="Home" asp-action="Index" aria-label="BatchBuy Ana Sayfa">
+            <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:40px;width:auto;object-fit:contain;" />
+        </a>
+    </header>
+
+    <main class="container flex-grow-1 d-flex align-items-center py-3 py-md-4">
+        <div class="w-100">
+            @if (TempData["SuccessMessage"] is string okMsg)
+            {
+                <div class="alert alert-success alert-dismissible fade show py-2 small mb-4" role="alert">
+                    <i class="bi bi-check-circle me-2" aria-hidden="true"></i>@okMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] is string errMsg)
+            {
+                <div class="alert alert-danger alert-dismissible fade show py-2 small mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>@errMsg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                </div>
+            }
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="bb-auth-footer py-3 text-center small text-muted">
+        <div class="container d-flex justify-content-center align-items-center flex-wrap gap-3">
+            <span>© 2026 BatchBuy</span>
+            <span>•</span>
+            <a asp-controller="Home" asp-action="HowItWorks" class="text-muted text-decoration-none">Nasıl Çalışır?</a>
+            <span>•</span>
+            <a asp-controller="Home" asp-action="Corporate" class="text-muted text-decoration-none">Kurumsal Çözümler</a>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js" defer></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" defer></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

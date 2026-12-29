@@ -519,6 +519,19 @@ public class AccountController : Controller
             ModelState.AddModelError(nameof(model.IntendedProductGroups), "Lütfen satmak istediğiniz ürün gruplarını belirtiniz.");
     }
 
+    [HttpGet]
+    public async Task<IActionResult> ForgotPassword()
+    {
+        var adminEmail = await (from ur in _db.UserRoles.AsNoTracking()
+                                join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                                join u in _db.Users.AsNoTracking() on ur.UserId equals u.Id
+                                where r.Name == "Admin" && u.Email != null
+                                orderby u.CreatedAtUtc
+                                select u.Email).FirstOrDefaultAsync() ?? "gavin.ragazzo@gmail.com";
+        ViewBag.AdminEmail = adminEmail;
+        return View();
+    }
+
     private static string BuildAddressSummary(CompleteRegistrationViewModel m)
     {
         var parts = new List<string>();

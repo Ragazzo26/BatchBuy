@@ -1,47 +1,84 @@
 @model BatchBuy.ViewModels.LoginViewModel
 @{
+    Layout = "_AuthLayout";
     ViewData["Title"] = "Giriş Yap";
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-5">
-        <div class="bb-card p-4">
-            <div class="text-center mb-3">
-                <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:40px;width:auto;" />
-            </div>
-            <h3 class="fw-bold mb-1">Giriş Yap</h3>
-            <p class="small text-muted mb-3">BatchBuy işletme hesabınızla oturum açın.</p>
-
-            <form asp-action="Login" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="ReturnUrl" />
-                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-
-                <div class="mb-3">
-                    <label asp-for="Email" class="form-label"></label>
-                    <input asp-for="Email" class="form-control" autocomplete="username" />
-                    <span asp-validation-for="Email" class="text-danger small"></span>
-                </div>
-                <div class="mb-3">
-                    <label asp-for="Password" class="form-label"></label>
-                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
-                    <span asp-validation-for="Password" class="text-danger small"></span>
-                </div>
-                <div class="form-check mb-3">
-                    <input asp-for="RememberMe" class="form-check-input" />
-                    <label asp-for="RememberMe" class="form-check-label small"></label>
-                </div>
-                <button type="submit" class="btn btn-bb w-100">Giriş Yap</button>
-            </form>
-
-            <hr class="my-3" />
-            <p class="small text-center mb-0">
-                Henüz hesabınız yok mu? <a asp-action="Register" class="text-bb-orange fw-semibold text-decoration-none">Kayıt Olun</a>
-            </p>
+<div class="bb-auth-grid">
+    <!-- Left Section: Branding & Introduction -->
+    <div class="bb-auth-brand text-center">
+        <img src="~/images/general/batchbuy-cart-icon.png" asp-append-version="true" alt="BatchBuy" class="bb-auth-illustration mb-4" width="210" height="164" />
+        <h1 class="h3 fw-bold mb-2">Birlikte Al, Daha Avantajlı Fiyatlarla Kazan!</h1>
+        <p class="text-muted mb-3 mx-auto" style="max-width:420px;">
+            BatchBuy ile diğer alıcılarla bir araya gel, grup satın alma fırsatlarından yararlan ve daha avantajlı fiyatlarla alışveriş yap.
+        </p>
+        <div class="small text-muted">
+            BatchBuy'in grup satın alma sistemini keşfedin.
+            <a asp-controller="Home" asp-action="HowItWorks" class="text-bb-orange fw-semibold text-decoration-none d-inline-block mt-1">
+                BatchBuy Nasıl Çalışır? Daha Fazla Bilgi Edinin →
+            </a>
         </div>
+    </div>
+
+    <!-- Right Section: Authentication Card -->
+    <div class="bb-auth-card">
+        <div class="text-center mb-4">
+            <h2 class="h4 fw-bold mb-1">Hoş Geldiniz</h2>
+            <p class="small text-muted mb-0">BatchBuy hesabınıza giriş yapın.</p>
+        </div>
+
+        <form asp-action="Login" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label small fw-semibold">E-posta Adresi</label>
+                <input asp-for="Email" class="form-control form-control-lg fs-6" autocomplete="username" placeholder="ornek@isletme.com" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label small fw-semibold">Şifre</label>
+                <div class="input-group">
+                    <input asp-for="Password" class="form-control form-control-lg fs-6" autocomplete="current-password" id="loginPassword" />
+                    <button class="btn btn-outline-secondary js-toggle-password" type="button" data-target="loginPassword" aria-label="Şifreyi göster veya gizle">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4 small">
+                <div class="form-check mb-0">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label">Beni Hatırla</label>
+                </div>
+                <a asp-action="ForgotPassword" class="text-bb-orange text-decoration-none fw-medium">Şifremi Unuttum</a>
+            </div>
+
+            <button type="submit" class="btn btn-bb w-100 py-2 fw-semibold">Giriş Yap</button>
+        </form>
+
+        <p class="small text-center text-muted mt-4 mb-0">
+            Henüz hesabınız yok mu?
+            <a asp-action="Register" class="text-bb-orange fw-semibold text-decoration-none">Kayıt Ol</a>
+        </p>
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.querySelectorAll('.js-toggle-password').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var input = document.getElementById(btn.getAttribute('data-target'));
+                if (!input) return;
+                var isPassword = input.type === 'password';
+                input.type = isPassword ? 'text' : 'password';
+                var icon = btn.querySelector('i');
+                if (icon) icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+            });
+        });
+    </script>
 }
