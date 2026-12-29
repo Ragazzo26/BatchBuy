@@ -44,12 +44,12 @@ public static class EnumDisplayHelper
     {
         OrderStatus.Reserved => "Rezerve Edildi",
         OrderStatus.AwaitingPayment => "Ödeme Bekleniyor",
-        OrderStatus.Paid => "Ödeme Alındı",
+        OrderStatus.Paid => "Sipariş Alındı",
         OrderStatus.Processing => "Hazırlanıyor",
         OrderStatus.Packed => "Paketlendi",
         OrderStatus.Shipped => "Kargoya Verildi",
         OrderStatus.Delivered => "Teslim Edildi",
-        OrderStatus.Completed => "Tamamlandı",
+        OrderStatus.Completed => "Teslim Edildi",
         OrderStatus.Expired => "Süresi Doldu",
         OrderStatus.Cancelled => "İptal Edildi",
         OrderStatus.Disputed => "İtiraz Açıldı",
@@ -59,7 +59,7 @@ public static class EnumDisplayHelper
     public static string ToTurkishLabel(this PaymentStatus status) => status switch
     {
         PaymentStatus.Pending => "Beklemede",
-        PaymentStatus.PaidAndHeld => "Yönetici Kontrolünde",
+        PaymentStatus.PaidAndHeld => "Ödendi",
         PaymentStatus.ReleasePending => "Aktarım Bekliyor",
         PaymentStatus.ReleasedToSeller => "Satıcıya Aktarıldı",
         PaymentStatus.RefundPending => "İade Bekliyor",

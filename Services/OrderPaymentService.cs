@@ -14,15 +14,18 @@ public class OrderPaymentService
     private readonly ApplicationDbContext _db;
     private readonly DiscountService _discountService;
     private readonly CampaignLifecycleService _lifecycleService;
+    private readonly InvoiceService _invoiceService;
 
     public OrderPaymentService(
         ApplicationDbContext db,
         DiscountService discountService,
-        CampaignLifecycleService lifecycleService)
+        CampaignLifecycleService lifecycleService,
+        InvoiceService invoiceService)
     {
         _db = db;
         _discountService = discountService;
         _lifecycleService = lifecycleService;
+        _invoiceService = invoiceService;
     }
 
     public async Task<(bool Allowed, string? Reason)> CheckBuyerCapAsync(
@@ -92,6 +95,7 @@ public class OrderPaymentService
 
         var campaign = await _db.Campaigns
             .Include(c => c.Product)
+            .Include(c => c.DiscountTiers)
             .Include(c => c.SellerBusinessProfile)
                 .ThenInclude(s => s.User)
             .FirstOrDefaultAsync(c => c.Id == campaignId, ct);
@@ -124,20 +128,20 @@ public class OrderPaymentService
             return new OperationResult(false, $"Yetersiz stok. Seçilebilecek en fazla geçerli adet: {maxValid}.");
         }
 
-        var hasActiveOrder = await _db.CampaignOrders.AnyAsync(o =>
+        var hasUnpaidOrder = await _db.CampaignOrders.AnyAsync(o =>
             o.CampaignId == campaignId &&
             o.BusinessProfileId == businessProfileId &&
-            o.Status != OrderStatus.Cancelled &&
-            o.Status != OrderStatus.Expired, ct);
+            (o.Status == OrderStatus.Reserved || o.Status == OrderStatus.AwaitingPayment), ct);
 
-        if (hasActiveOrder)
-            return new OperationResult(false, "Bu kampanyada zaten aktif bir siparişiniz veya rezervasyonunuz bulunuyor.");
+        if (hasUnpaidOrder)
+            return new OperationResult(false, "Bu kampanyada zaten bekleyen ödenmemiş bir rezervasyonunuz bulunuyor.");
 
         var capCheck = await CheckBuyerCapAsync(campaign, businessProfileId, address.NormalizedKey, ct);
         if (!capCheck.Allowed)
             return new OperationResult(false, capCheck.Reason!);
 
-        var expectedAmount = CurrencyHelper.CalculateAmount(quantity, campaign.CampaignUnitPrice, campaign.BaseDiscount);
+        var activeDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+        var expectedAmount = CurrencyHelper.CalculateAmount(quantity, campaign.CampaignUnitPrice, activeDiscount);
         var order = new CampaignOrder
         {
             CampaignId = campaign.Id,
@@ -147,7 +151,7 @@ public class OrderPaymentService
             NormalizedDeliveryAddressKey = address.NormalizedKey,
             Quantity = quantity,
             UnitPriceSnapshot = campaign.CampaignUnitPrice,
-            BaseDiscountSnapshot = campaign.BaseDiscount,
+            BaseDiscountSnapshot = activeDiscount,
             InitialAmountExpected = expectedAmount,
             InitialAmountPaid = 0m,
             Status = OrderStatus.Reserved,
@@ -187,6 +191,7 @@ public class OrderPaymentService
 
         var campaign = await _db.Campaigns
             .Include(c => c.Product)
+            .Include(c => c.DiscountTiers)
             .Include(c => c.SellerBusinessProfile)
                 .ThenInclude(s => s.User)
             .FirstOrDefaultAsync(c => c.Id == campaignId, ct);
@@ -219,24 +224,20 @@ public class OrderPaymentService
             return new OperationResult(false, $"Yetersiz stok. Seçilebilecek en fazla geçerli adet: {maxValid}.");
         }
 
-        var existingOrder = await _db.CampaignOrders.FirstOrDefaultAsync(o =>
+        var existingUnpaid = await _db.CampaignOrders.FirstOrDefaultAsync(o =>
             o.CampaignId == campaignId &&
             o.BusinessProfileId == businessProfileId &&
-            o.Status != OrderStatus.Cancelled &&
-            o.Status != OrderStatus.Expired, ct);
+            (o.Status == OrderStatus.Reserved || o.Status == OrderStatus.AwaitingPayment), ct);
 
-        if (existingOrder is not null)
-        {
-            if (existingOrder.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment)
-                return new OperationResult(true, "Mevcut rezervasyonunuz ödeme ekranına yönlendiriliyor.", existingOrder.Id);
-            return new OperationResult(false, "Bu kampanyada zaten ödenmiş bir siparişiniz bulunuyor.");
-        }
+        if (existingUnpaid is not null)
+            return new OperationResult(true, "Bekleyen siparişiniz ödeme ekranına yönlendiriliyor.", existingUnpaid.Id);
 
         var capCheck = await CheckBuyerCapAsync(campaign, businessProfileId, address.NormalizedKey, ct);
         if (!capCheck.Allowed)
             return new OperationResult(false, capCheck.Reason!);
 
-        var expectedAmount = CurrencyHelper.CalculateAmount(quantity, campaign.CampaignUnitPrice, campaign.BaseDiscount);
+        var activeDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+        var expectedAmount = CurrencyHelper.CalculateAmount(quantity, campaign.CampaignUnitPrice, activeDiscount);
         var order = new CampaignOrder
         {
             CampaignId = campaign.Id,
@@ -246,7 +247,7 @@ public class OrderPaymentService
             NormalizedDeliveryAddressKey = address.NormalizedKey,
             Quantity = quantity,
             UnitPriceSnapshot = campaign.CampaignUnitPrice,
-            BaseDiscountSnapshot = campaign.BaseDiscount,
+            BaseDiscountSnapshot = activeDiscount,
             InitialAmountExpected = expectedAmount,
             InitialAmountPaid = 0m,
             Status = OrderStatus.AwaitingPayment,
@@ -364,12 +365,12 @@ public class OrderPaymentService
                 CampaignOrderId = unpaid.Id,
                 Amount = serverAmount,
                 Status = PaymentStatus.Failed,
-                SimulationReference = $"SIM-FAIL-{Guid.NewGuid():N}"[..20],
-                FailureReason = "Test ödemesi: Başarısız ödeme senaryosu seçildi.",
+                SimulationReference = $"PAY-FAIL-{Guid.NewGuid():N}"[..20],
+                FailureReason = "Ödeme işlemi onaylanamadı.",
                 AttemptedAtUtc = DateTime.UtcNow
             });
             await _db.SaveChangesAsync(ct);
-            return new OperationResult(false, "Test ödemesi başarısız olarak kaydedildi. Siparişiniz ödenmemiş durumda bekliyor; tekrar deneyebilirsiniz.");
+            return new OperationResult(false, "Ödeme işlemi tamamlanamadı. Siparişiniz ödenmemiş durumda bekliyor; tekrar deneyebilirsiniz.");
         }
 
         // Transaction-safe successful payment confirmation with concurrency retries
@@ -382,7 +383,11 @@ public class OrderPaymentService
                     .Include(o => o.BusinessProfile)
                         .ThenInclude(b => b.User)
                     .Include(o => o.Campaign)
-                        .ThenInclude(c => c.Product)
+                        .ThenInclude(c => c.Product).ThenInclude(p => p.Images)
+                    .Include(o => o.Campaign)
+                        .ThenInclude(c => c.MeasurementUnit)
+                    .Include(o => o.Campaign)
+                        .ThenInclude(c => c.DiscountTiers)
                     .Include(o => o.Campaign)
                         .ThenInclude(c => c.SellerBusinessProfile)
                             .ThenInclude(s => s.User)
@@ -432,12 +437,18 @@ public class OrderPaymentService
                 if (order.Payments.Any(p => p.Status is PaymentStatus.PaidAndHeld or PaymentStatus.ReleasePending or PaymentStatus.ReleasedToSeller))
                     return new OperationResult(false, "Bu sipariş için zaten onaylanmış bir ödeme bulunmaktadır.");
 
-                // Server-side financial calculation
-                var amount = CurrencyHelper.CalculateAmount(order.Quantity, campaign.CampaignUnitPrice, campaign.BaseDiscount);
+                // Real-time dynamic discount calculation based on current live paid volume (never retro-mutates older orders)
+                var appliedDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+                var amount = CurrencyHelper.CalculateAmount(order.Quantity, campaign.CampaignUnitPrice, appliedDiscount);
 
                 campaign.TotalPaidQuantity += order.Quantity;
                 campaign.UpdatedAtUtc = now;
 
+                var prevStatus = order.Status;
+                order.UnitPriceSnapshot = campaign.CampaignUnitPrice;
+                order.BaseDiscountSnapshot = appliedDiscount;
+                order.FinalDiscountPercentage = appliedDiscount;
+                order.AmountAtFinalDiscount = amount;
                 order.InitialAmountExpected = amount;
                 order.InitialAmountPaid = amount;
                 order.Status = OrderStatus.Paid;
@@ -449,18 +460,41 @@ public class OrderPaymentService
                     CampaignOrderId = order.Id,
                     Amount = amount,
                     Status = PaymentStatus.PaidAndHeld,
-                    SimulationReference = $"SIM-OK-{Guid.NewGuid():N}"[..18],
+                    SimulationReference = $"PAY-{Guid.NewGuid():N}"[..16],
                     AttemptedAtUtc = now,
                     PaidAtUtc = now
                 });
+
+                _db.OrderStatusHistories.Add(new OrderStatusHistory
+                {
+                    CampaignOrderId = order.Id,
+                    PreviousStatus = prevStatus,
+                    NewStatus = OrderStatus.Paid,
+                    ChangedByUserId = order.BusinessProfile.UserId,
+                    ActorRole = "Buyer",
+                    Note = $"Sipariş alındı (uygulanan indirim: %{appliedDiscount:N2}).",
+                    CreatedAtUtc = now
+                });
+
+                var invoice = _invoiceService.CreateSnapshot(
+                    order,
+                    campaign,
+                    order.BusinessProfile,
+                    campaign.SellerBusinessProfile,
+                    appliedDiscount,
+                    amount,
+                    now,
+                    PaymentStatus.PaidAndHeld.ToTurkishLabel(),
+                    OrderStatus.Paid.ToTurkishLabel());
+                _db.Invoices.Add(invoice);
 
                 _db.Notifications.Add(new Notification
                 {
                     UserId = order.BusinessProfile.UserId,
                     Type = NotificationType.PaymentConfirmed,
-                    Title = "Ödeme Onaylandı (Test)",
-                    Message = $"'{campaign.Title}' kampanyasındaki #{order.Id} siparişiniz için {CurrencyHelper.FormatTry(amount)} tutarındaki test ödemesi kaydedildi.",
-                    TargetUrl = "/Buyer",
+                    Title = "Siparişiniz Alındı",
+                    Message = $"'{campaign.Title}' kampanyasındaki #{order.Id} numaralı siparişiniz onaylandı ({CurrencyHelper.FormatTry(amount)}, %{appliedDiscount:N2} indirim). Faturanız: {invoice.InvoiceNumber}.",
+                    TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
                     CreatedAtUtc = now
                 });
 
@@ -472,7 +506,7 @@ public class OrderPaymentService
                 await _db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
 
-                return new OperationResult(true, $"Test ödemesi kaydedildi. {CurrencyHelper.FormatTry(amount)} tutarındaki kayıt yönetici kontrolündedir.", order.Id);
+                return new OperationResult(true, $"Siparişiniz onaylandı! Uygulanan indirim: %{appliedDiscount:N2}. Fatura No: {invoice.InvoiceNumber}.", order.Id);
             }
             catch (DbUpdateConcurrencyException)
             {

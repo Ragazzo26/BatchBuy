@@ -49,11 +49,23 @@ public class CheckoutController : Controller
         var order = await _db.CampaignOrders
             .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
             .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
+            .Include(o => o.Campaign).ThenInclude(c => c.DiscountTiers)
             .Include(o => o.Campaign).ThenInclude(c => c.SellerBusinessProfile)
             .Include(o => o.Payments)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.BusinessProfileId == biz.Id);
 
         if (order is null) return NotFound();
+        var activeDiscount = order.Campaign.BaseDiscount;
+        if (order.Campaign.DiscountTiers.Any())
+        {
+            var reached = order.Campaign.DiscountTiers
+                .Where(t => order.Campaign.TotalPaidQuantity >= t.RequiredVolume)
+                .OrderByDescending(t => t.RequiredVolume)
+                .FirstOrDefault();
+            if (reached is not null)
+                activeDiscount = Math.Max(activeDiscount, reached.DiscountPercentage);
+        }
+        ViewBag.ActiveDiscount = activeDiscount;
         ViewBag.TestPaymentsAllowed = IsTestPaymentAllowed();
         return View(order);
     }
@@ -82,7 +94,7 @@ public class CheckoutController : Controller
         if (result.Success)
         {
             TempData["SuccessMessage"] = result.Message;
-            return RedirectToAction("Index", "Buyer");
+            return RedirectToAction("OrderDetails", "Buyer", new { id = orderId });
         }
         else
         {

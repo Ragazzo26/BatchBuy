@@ -135,25 +135,20 @@ else
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
-                        <a asp-action="OrderDetails" asp-route-id="@o.Id" class="btn btn-sm btn-outline-secondary">Detay &amp; Takip</a>
+                        <a asp-action="OrderDetails" asp-route-id="@o.Id" class="btn btn-sm btn-outline-secondary">Detay</a>
+                        <a asp-controller="Invoice" asp-action="Details" asp-route-orderId="@o.Id" class="btn btn-sm btn-bb-outline">
+                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Fatura
+                        </a>
                         @if (o.Status == OrderStatus.Shipped && o.Dispute is null)
                         {
                             <form asp-action="ConfirmDelivery" method="post" data-confirm="Siparişi teslim aldığınızı onaylıyor musunuz?">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="orderId" value="@o.Id" />
-                                <button type="submit" class="btn btn-sm btn-success">Teslim Aldım, Onayla</button>
+                                <button type="submit" class="btn btn-sm btn-success">Teslim Aldım</button>
                             </form>
                         }
                     </div>
                 </div>
-
-                @if (o.Status == OrderStatus.Paid && o.Campaign.Status != CampaignStatus.Settled)
-                {
-                    <div class="alert alert-light border py-2 px-3 small mb-2">
-                        <i class="bi bi-hourglass-split text-bb-orange me-1" aria-hidden="true"></i>
-                        Kampanya devam ediyor (Bitiş: <strong>@TurkeyTimeHelper.FormatIstanbulDateTime(o.Campaign.EndTimeUtc)</strong>). Nihai toplu indirim oranı kampanya kapandığında hesaplanacak ve satıcı hazırlığa başlayacaktır.
-                    </div>
-                }
 
                 <div class="row g-2 small">
                     @if (o.CashbackTransaction is not null && o.CashbackTransaction.Amount > 0)

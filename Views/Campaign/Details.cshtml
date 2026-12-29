@@ -5,6 +5,8 @@
     int paidVolume = (int)ViewBag.PaidVolume;
     int highestVolume = (int)ViewBag.HighestVolume;
     decimal highestDiscount = (decimal)ViewBag.HighestDiscount;
+    decimal currentDiscount = ViewBag.CurrentDiscount is decimal cd ? cd : Model.BaseDiscount;
+    int previousOrderCount = ViewBag.PreviousOrderCount is int poc ? poc : 0;
     int progressPercent = (int)ViewBag.ProgressPercent;
     string progressCss = (string)ViewBag.ProgressCss;
     int paidBuyerCount = (int)ViewBag.PaidBuyerCount;
@@ -14,7 +16,7 @@
     var existingOrder = ViewBag.ExistingOrder as CampaignOrder;
     bool isOwn = (bool)ViewBag.IsOwnCampaign;
     var activeImages = Model.Product.Images.Where(i => i.IsActive).OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder).ToList();
-    var basePrice = CurrencyHelper.CalculateAmount(1, Model.CampaignUnitPrice, Model.BaseDiscount);
+    var currentPrice = CurrencyHelper.CalculateAmount(1, Model.CampaignUnitPrice, currentDiscount);
     var bestPrice = CurrencyHelper.CalculateAmount(1, Model.CampaignUnitPrice, highestDiscount);
 }
 
@@ -68,23 +70,28 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td>Temel İndirim (0+)</td>
+                        <td>Başlangıç (0+)</td>
                         <td>%@Model.BaseDiscount.ToString("N2")</td>
-                        <td class="fw-semibold">@CurrencyHelper.FormatTry(basePrice)</td>
-                        <td><span class="badge bg-success">Garantili</span></td>
+                        <td class="fw-semibold">@CurrencyHelper.FormatTry(CurrencyHelper.CalculateAmount(1, Model.CampaignUnitPrice, Model.BaseDiscount))</td>
+                        <td><span class="badge @(currentDiscount == Model.BaseDiscount ? "bg-success" : "bg-light text-dark border")">@(currentDiscount == Model.BaseDiscount ? "Aktif" : "Temel")</span></td>
                     </tr>
                     @foreach (var tier in Model.DiscountTiers.OrderBy(t => t.RequiredVolume))
                     {
                         var reached = paidVolume >= tier.RequiredVolume;
+                        var isActiveTier = reached && currentDiscount == tier.DiscountPercentage;
                         var tierPrice = CurrencyHelper.CalculateAmount(1, Model.CampaignUnitPrice, tier.DiscountPercentage);
-                        <tr class="@(reached ? "table-success" : "")">
+                        <tr class="@(isActiveTier ? "table-success" : "")">
                             <td>@tier.RequiredVolume @Model.MeasurementUnit.Symbol</td>
                             <td>%@tier.DiscountPercentage.ToString("N2")</td>
                             <td class="fw-semibold">@CurrencyHelper.FormatTry(tierPrice)</td>
                             <td>
-                                @if (reached)
+                                @if (isActiveTier)
                                 {
-                                    <span class="badge bg-success">Ulaşıldı</span>
+                                    <span class="badge bg-success">Aktif</span>
+                                }
+                                else if (reached)
+                                {
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Aşıldı</span>
                                 }
                                 else
                                 {
@@ -127,14 +134,14 @@
 
             <div class="row g-3 align-items-center bg-bb-warm rounded p-3 mb-3">
                 <div class="col-md-6">
-                    <div class="small text-muted">Garantili Baz İndirimli Fiyat</div>
-                    <div class="fs-3 fw-bold">@CurrencyHelper.FormatTry(basePrice) <span class="fs-6 fw-normal text-muted">/ @Model.MeasurementUnit.Symbol</span></div>
-                    <div class="small text-muted">Normal fiyat: <span class="text-decoration-line-through">@CurrencyHelper.FormatTry(Model.CampaignUnitPrice)</span> (KDV ve teslimat dahil)</div>
+                    <div class="small text-muted">Güncel Aktif Fiyat (%@currentDiscount.ToString("N2") indirim)</div>
+                    <div class="fs-3 fw-bold">@CurrencyHelper.FormatTry(currentPrice) <span class="fs-6 fw-normal text-muted">/ @Model.MeasurementUnit.Symbol</span></div>
+                    <div class="small text-muted">Liste fiyatı: <span class="text-decoration-line-through">@CurrencyHelper.FormatTry(Model.CampaignUnitPrice)</span> (KDV ve teslimat dahil)</div>
                 </div>
                 <div class="col-md-6 border-start">
-                    <div class="small text-muted">Hedef Kademe Fiyatı (hedef hacme ulaşılırsa)</div>
+                    <div class="small text-muted">En Yüksek Kademe Fiyatı (%@highestDiscount.ToString("N2") indirim)</div>
                     <div class="fs-4 fw-bold text-bb-orange">@CurrencyHelper.FormatTry(bestPrice) <span class="fs-6 fw-normal text-muted">/ @Model.MeasurementUnit.Symbol</span></div>
-                    <div class="small text-muted">Fark, kampanya sonuçlandığında <strong>Cashback</strong> olarak tanımlanır.</div>
+                    <div class="small text-muted">Hedef hacme ulaşıldığında yeni siparişlere anında uygulanır.</div>
                 </div>
             </div>
 
@@ -194,9 +201,9 @@
             else if (existingOrder is not null)
             {
                 <div class="alert alert-info small mb-2">
-                    Bu kampanyada zaten <strong>#@existingOrder.Id</strong> numaralı aktif kaydınız bulunuyor (Durum: <strong>@existingOrder.Status.ToTurkishLabel()</strong>).
+                    Bu kampanyada bekleyen <strong>#@existingOrder.Id</strong> numaralı rezervasyonunuz bulunuyor (Durum: <strong>@existingOrder.Status.ToTurkishLabel()</strong>).
                 </div>
-                <a asp-controller="Buyer" asp-action="Index" class="btn btn-sm btn-bb">Alıcı Paneline Git</a>
+                <a asp-controller="Checkout" asp-action="Pay" asp-route-orderId="@existingOrder.Id" class="btn btn-sm btn-bb">Ödemeyi Tamamla</a>
             }
             else if (currentBiz is null)
             {
@@ -215,6 +222,13 @@
             }
             else
             {
+                @if (previousOrderCount > 0)
+                {
+                    <div class="alert alert-light border small mb-3">
+                        Bu kampanyada <strong>@previousOrderCount önceki siparişiniz</strong> bulunuyor. Stok uygun olduğu sürece yeni sipariş verebilirsiniz.
+                        <a asp-controller="Buyer" asp-action="Index" class="fw-semibold ms-1">Siparişlerimi Gör</a>
+                    </div>
+                }
                 <form asp-controller="Cart" asp-action="Add" method="post">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="campaignId" value="@Model.Id" />

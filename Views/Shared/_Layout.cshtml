@@ -71,52 +71,23 @@
                                 <span class="badge rounded-pill bg-warning text-dark ms-1">@unreadCount</span>
                             }
                         </a>
-                        <span class="sp-topbar-sep"></span>
-                        <a asp-controller="Buyer" asp-action="Index">Alıcı Paneli</a>
-                        @if (User.IsInRole("Seller"))
-                        {
-                            <span class="sp-topbar-sep"></span>
-                            <a asp-controller="Seller" asp-action="Index">Satıcı Paneli</a>
-                        }
                         @if (User.IsInRole("Admin"))
                         {
                             <span class="sp-topbar-sep"></span>
                             <a asp-controller="Admin" asp-action="Index" class="fw-semibold">Yönetici</a>
                         }
                         <span class="sp-topbar-sep"></span>
-                        <div class="dropdown d-inline">
-                            <button class="sp-top-link dropdown-toggle fw-semibold d-inline-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                @if (!string.IsNullOrEmpty(currentAvatarUrl))
-                                {
-                                    <img src="@currentAvatarUrl" alt="" width="20" height="20" class="rounded-circle me-1" style="object-fit:cover;" />
-                                }
-                                else
-                                {
-                                    <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
-                                }
-                                Hesabım
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                                <li><a class="dropdown-item" asp-controller="Business" asp-action="Profile"><i class="bi bi-building me-2" aria-hidden="true"></i>İşletme Profilim</a></li>
-                                <li><a class="dropdown-item" asp-controller="Buyer" asp-action="Index"><i class="bi bi-bag-check me-2" aria-hidden="true"></i>Alıcı Paneli</a></li>
-                                @if (User.IsInRole("Seller"))
-                                {
-                                    <li><a class="dropdown-item" asp-controller="Seller" asp-action="Index"><i class="bi bi-shop me-2" aria-hidden="true"></i>Satıcı Paneli</a></li>
-                                }
-                                @if (User.IsInRole("Admin"))
-                                {
-                                    <li><hr class="dropdown-divider" /></li>
-                                    <li><a class="dropdown-item fw-semibold text-bb-orange" asp-controller="Admin" asp-action="Index"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Yönetici Paneli</a></li>
-                                }
-                                <li><hr class="dropdown-divider" /></li>
-                                <li>
-                                    <form asp-controller="Account" asp-action="Logout" method="post" class="px-3">
-                                        @Html.AntiForgeryToken()
-                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100">Çıkış Yap</button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
+                        <a asp-controller="Business" asp-action="Profile" class="fw-semibold d-inline-flex align-items-center">
+                            @if (!string.IsNullOrEmpty(currentAvatarUrl))
+                            {
+                                <img src="@currentAvatarUrl" alt="" width="20" height="20" class="rounded-circle me-1" style="object-fit:cover;" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
+                            }
+                            Profilim
+                        </a>
                     }
                     else
                     {
@@ -216,6 +187,7 @@
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js" defer></script>
+    <partial name="_ChatWidget" />
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" defer></script>
     <script src="~/js/site.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)

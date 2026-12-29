@@ -29,10 +29,32 @@ public class BusinessController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Profile(string tab = "profil")
+    public async Task<IActionResult> Profile(string? section = null, string tab = "profil", string status = "all", string? q = null)
     {
         var user = await _userManager.GetUserAsync(User);
         if (user is null) return Challenge();
+
+        // Map legacy ?tab=... links seamlessly into the unified sidebar sections
+        var resolvedSection = (section ?? "").Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(resolvedSection))
+        {
+            resolvedSection = tab.ToLowerInvariant() switch
+            {
+                "destek" => "destek",
+                "siparislerim" => "siparislerim",
+                "bildirimler" => "bildirimler",
+                "alici" => "alici",
+                "satici" => "satici",
+                _ => "hesabim"
+            };
+        }
+        var allowedSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "hesabim", "siparislerim", "bildirimler", "alici", "satici", "destek" };
+        if (!allowedSections.Contains(resolvedSection))
+            resolvedSection = "hesabim";
+
+        if (resolvedSection == "satici" && !User.IsInRole("Seller"))
+            resolvedSection = "hesabim";
 
         var profile = await _db.BusinessProfiles
             .Include(b => b.Addresses)
@@ -40,7 +62,92 @@ public class BusinessController : Controller
             .Include(b => b.SellerApplications)
             .FirstOrDefaultAsync(b => b.UserId == user.Id);
 
+        ViewBag.ActiveSection = resolvedSection;
         ViewBag.ActiveTab = tab;
+        ViewBag.OrderStatusFilter = string.IsNullOrWhiteSpace(status) ? "all" : status.ToLowerInvariant();
+        ViewBag.OrderSearch = q ?? "";
+
+        ViewBag.UnreadNotificationCount = await _db.Notifications
+            .AsNoTracking()
+            .CountAsync(n => n.UserId == user.Id && !n.IsRead);
+
+        if (resolvedSection == "bildirimler")
+        {
+            ViewBag.Notifications = await _db.Notifications
+                .AsNoTracking()
+                .Where(n => n.UserId == user.Id)
+                .OrderByDescending(n => n.CreatedAtUtc)
+                .Take(50)
+                .ToListAsync();
+        }
+
+        if (profile is not null && resolvedSection is "siparislerim" or "alici")
+        {
+            var allOrders = await _db.CampaignOrders
+                .AsNoTracking()
+                .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
+                .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
+                .Include(o => o.Campaign).ThenInclude(c => c.SellerBusinessProfile)
+                .Include(o => o.Payments)
+                .Include(o => o.RefundTransactions)
+                .Include(o => o.Dispute)
+                .Include(o => o.Invoice)
+                .Where(o => o.BusinessProfileId == profile.Id)
+                .OrderByDescending(o => o.CreatedAtUtc)
+                .ToListAsync();
+
+            ViewBag.AllOrderCounts = new Dictionary<string, int>
+            {
+                ["all"] = allOrders.Count,
+                ["awaiting"] = allOrders.Count(o => o.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment),
+                ["processing"] = allOrders.Count(o => o.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Packed),
+                ["shipped"] = allOrders.Count(o => o.Status == OrderStatus.Shipped),
+                ["delivered"] = allOrders.Count(o => o.Status is OrderStatus.Delivered or OrderStatus.Completed),
+                ["cancelled"] = allOrders.Count(o => o.Status is OrderStatus.Cancelled or OrderStatus.Expired),
+                ["returns"] = allOrders.Count(o => o.Status == OrderStatus.Disputed || o.RefundTransactions.Any())
+            };
+
+            var filtered = (status?.ToLowerInvariant()) switch
+            {
+                "awaiting" => allOrders.Where(o => o.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment),
+                "processing" => allOrders.Where(o => o.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Packed),
+                "shipped" => allOrders.Where(o => o.Status == OrderStatus.Shipped),
+                "delivered" => allOrders.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Completed),
+                "cancelled" => allOrders.Where(o => o.Status is OrderStatus.Cancelled or OrderStatus.Expired),
+                "returns" => allOrders.Where(o => o.Status == OrderStatus.Disputed || o.RefundTransactions.Any()),
+                _ => allOrders
+            };
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                filtered = filtered.Where(o =>
+                    o.Id.ToString() == term ||
+                    $"#{o.Id}" == term ||
+                    o.Campaign.Product.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    o.Campaign.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    o.Campaign.SellerBusinessProfile.CompanyName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            ViewBag.ProfileOrders = filtered.ToList();
+        }
+        else if (resolvedSection is "siparislerim" or "alici")
+        {
+            ViewBag.AllOrderCounts = new Dictionary<string, int>
+            {
+                ["all"] = 0, ["awaiting"] = 0, ["processing"] = 0,
+                ["shipped"] = 0, ["delivered"] = 0, ["cancelled"] = 0, ["returns"] = 0
+            };
+            ViewBag.ProfileOrders = new List<CampaignOrder>();
+        }
+
+        if (profile is not null && User.IsInRole("Seller") && resolvedSection == "satici")
+        {
+            ViewBag.SellerProductCount = await _db.Products.AsNoTracking().CountAsync(p => p.SellerBusinessProfileId == profile.Id);
+            ViewBag.SellerActiveCampaignCount = await _db.Campaigns.AsNoTracking().CountAsync(c => c.SellerBusinessProfileId == profile.Id && c.Status == CampaignStatus.Active);
+            ViewBag.SellerOrderCount = await _db.CampaignOrders.AsNoTracking().CountAsync(o => o.Campaign.SellerBusinessProfileId == profile.Id && o.Status != OrderStatus.Reserved && o.Status != OrderStatus.AwaitingPayment);
+            ViewBag.SellerPendingProcessCount = await _db.CampaignOrders.AsNoTracking().CountAsync(o => o.Campaign.SellerBusinessProfileId == profile.Id && o.Status == OrderStatus.Paid);
+        }
 
         if (profile is null)
         {
@@ -134,6 +241,42 @@ public class BusinessController : Controller
         await _userManager.UpdateAsync(user);
         TempData["SuccessMessage"] = "Kişisel bilgileriniz güncellendi.";
         return RedirectToAction(nameof(Profile), new { tab = "profil" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(string currentPassword, string newPassword, string confirmNewPassword)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Challenge();
+
+        if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword))
+        {
+            TempData["ErrorMessage"] = "Mevcut şifre ve yeni şifre zorunludur.";
+            return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
+        }
+
+        if (newPassword != confirmNewPassword)
+        {
+            TempData["ErrorMessage"] = "Yeni şifre ve şifre tekrarı eşleşmiyor.";
+            return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
+        }
+
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (!result.Succeeded)
+        {
+            var err = string.Join(" ", result.Errors.Select(e => e.Code switch
+            {
+                "PasswordMismatch" => "Mevcut şifreniz hatalı.",
+                "PasswordTooShort" => "Yeni şifre yeterince uzun değil.",
+                _ => e.Description
+            }));
+            TempData["ErrorMessage"] = err;
+            return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
+        }
+
+        TempData["SuccessMessage"] = "Şifreniz başarıyla güncellendi.";
+        return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
     }
 
     [HttpPost]

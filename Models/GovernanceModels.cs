@@ -88,3 +88,32 @@ public class AdminActionLog
     public string? Details { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+public class Conversation
+{
+    public int Id { get; set; }
+    public string BuyerUserId { get; set; } = string.Empty;
+    public ApplicationUser BuyerUser { get; set; } = null!;
+
+    public int SellerBusinessProfileId { get; set; }
+    public BusinessProfile SellerBusinessProfile { get; set; } = null!;
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public ICollection<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
+}
+
+public class ChatMessage
+{
+    public int Id { get; set; }
+    public int ConversationId { get; set; }
+    public Conversation Conversation { get; set; } = null!;
+
+    public string SenderUserId { get; set; } = string.Empty;
+    public ApplicationUser SenderUser { get; set; } = null!;
+
+    public string Body { get; set; } = string.Empty;
+    public bool IsRead { get; set; }
+    public DateTime SentAtUtc { get; set; } = DateTime.UtcNow;
+}

@@ -1,0 +1,131 @@
+@model BatchBuy.Models.Invoice
+@{
+    ViewData["Title"] = $"Fatura {Model.InvoiceNumber}";
+    var discountAmount = Math.Max(0m, Model.Subtotal - Model.TotalAmount);
+}
+
+<style>
+    @@media print {
+        header, footer, .bb-no-print, .alert {
+            display: none !important;
+        }
+        body, main {
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .bb-invoice-sheet {
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+            padding: 1.5rem !important;
+        }
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 bb-no-print">
+    <div>
+        <h1 class="h4 bb-section-title mb-0">Fatura / Sipariş Belgesi</h1>
+        <p class="small text-muted mb-0">@Model.InvoiceNumber</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-bb" onclick="window.print()">
+            <i class="bi bi-printer me-1" aria-hidden="true"></i>Yazdır / PDF İndir
+        </button>
+        <a asp-controller="Buyer" asp-action="OrderDetails" asp-route-id="@Model.CampaignOrderId" class="btn btn-sm btn-outline-secondary">
+            Siparişe Dön
+        </a>
+    </div>
+</div>
+
+<div class="bb-card p-4 p-md-5 bb-invoice-sheet">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 border-bottom pb-4 mb-4">
+        <div>
+            <img src="@ImageHelper.BrandLogoUrl" alt="BatchBuy" style="height:36px;width:auto;object-fit:contain;" class="mb-2" />
+            <div class="small text-muted">B2B Toplu Satın Alma Platformu</div>
+        </div>
+        <div class="text-md-end small">
+            <div class="fs-5 fw-bold text-bb-orange">@Model.InvoiceNumber</div>
+            <div><strong>Sipariş No:</strong> #@Model.CampaignOrderId</div>
+            <div><strong>Tarih:</strong> @TurkeyTimeHelper.FormatIstanbulDateTime(Model.IssuedAtUtc)</div>
+            <div class="mt-1">
+                <span class="badge bg-success">@Model.PaymentStatusSnapshot</span>
+                <span class="badge bg-light text-dark border ms-1">@Model.OrderStatusSnapshot</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4 small">
+        <div class="col-md-6">
+            <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size:0.72rem;">Alıcı Bilgileri</div>
+            <div class="fw-bold fs-6">@Model.BuyerCompanyName</div>
+            <div>@Model.BuyerEmail</div>
+            <div>@Model.BuyerPhone</div>
+            <div class="text-muted mt-1">@Model.DeliveryAddressSnapshot</div>
+        </div>
+        <div class="col-md-6">
+            <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size:0.72rem;">Satıcı Bilgileri</div>
+            <div class="fw-bold fs-6">@Model.SellerCompanyName</div>
+            <div>@Model.SellerEmail</div>
+            <div>@Model.SellerPhone</div>
+        </div>
+    </div>
+
+    <div class="table-responsive mb-4">
+        <table class="table align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th>Ürün / Kampanya</th>
+                    <th class="text-center">Adet</th>
+                    <th class="text-end">Liste Birim Fiyat</th>
+                    <th class="text-center">Uygulanan İndirim</th>
+                    <th class="text-end">Birim Fiyat</th>
+                    <th class="text-end">Toplam</th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            @if (!string.IsNullOrWhiteSpace(Model.ProductImageUrl))
+                            {
+                                <img src="@Model.ProductImageUrl" alt="@Model.ProductName" width="48" height="48" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
+                            }
+                            <div>
+                                <div class="fw-semibold">@Model.ProductName</div>
+                                <div class="text-muted">@Model.CampaignTitle</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-center text-nowrap">@Model.Quantity @Model.UnitSymbol</td>
+                    <td class="text-end text-nowrap">@CurrencyHelper.FormatTry(Model.OriginalUnitPrice)</td>
+                    <td class="text-center"><span class="badge bg-success-subtle text-success border border-success-subtle">%@Model.AppliedDiscountPercentage.ToString("N2")</span></td>
+                    <td class="text-end text-nowrap">@CurrencyHelper.FormatTry(Model.FinalUnitPrice)</td>
+                    <td class="text-end fw-semibold text-nowrap">@CurrencyHelper.FormatTry(Model.TotalAmount)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="row justify-content-end">
+        <div class="col-md-5">
+            <table class="table table-sm small mb-0">
+                <tr>
+                    <td class="text-muted">Ara Toplam</td>
+                    <td class="text-end">@CurrencyHelper.FormatTry(Model.Subtotal)</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Toplu Alım İndirimi (%@Model.AppliedDiscountPercentage.ToString("N2"))</td>
+                    <td class="text-end text-success">-@CurrencyHelper.FormatTry(discountAmount)</td>
+                </tr>
+                <tr class="table-light">
+                    <td class="fw-bold fs-6">Genel Toplam</td>
+                    <td class="fw-bold fs-5 text-end text-bb-orange">@CurrencyHelper.FormatTry(Model.TotalAmount)</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="border-top mt-4 pt-3 small text-muted">
+        Bu belge işlem anındaki fiyat ve indirim oranlarını içerir. Kampanya indirim oranlarının sonraki değişiklikleri bu belgeyi etkilemez.
+    </div>
+</div>

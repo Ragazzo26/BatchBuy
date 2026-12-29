@@ -1,7 +1,8 @@
 @model CampaignOrder
 @{
     ViewData["Title"] = "Ödeme";
-    var serverAmount = CurrencyHelper.CalculateAmount(Model.Quantity, Model.Campaign.CampaignUnitPrice, Model.Campaign.BaseDiscount);
+    decimal activeDiscount = ViewBag.ActiveDiscount is decimal ad ? ad : Model.Campaign.BaseDiscount;
+    var serverAmount = CurrencyHelper.CalculateAmount(Model.Quantity, Model.Campaign.CampaignUnitPrice, activeDiscount);
     bool testPaymentsAllowed = ViewBag.TestPaymentsAllowed == true;
 }
 
@@ -16,8 +17,6 @@
                     <p class="small text-muted mb-0">Sipariş #@Model.Id • @Model.Campaign.Title</p>
                 </div>
             </div>
-            <partial name="_SimulationNotice" />
-
             <table class="table table-sm mb-3">
                 <tr>
                     <td class="text-muted">Tedarikçi</td>
@@ -32,8 +31,8 @@
                     <td class="text-end">@CurrencyHelper.FormatTry(Model.Campaign.CampaignUnitPrice)</td>
                 </tr>
                 <tr>
-                    <td class="text-muted">Temel İndirim</td>
-                    <td class="text-end">%@Model.Campaign.BaseDiscount.ToString("N2")</td>
+                    <td class="text-muted">Aktif Toplu İndirim</td>
+                    <td class="text-end text-success fw-semibold">%@activeDiscount.ToString("N2")</td>
                 </tr>
                 <tr class="table-light">
                     <td class="fw-bold">Ödenecek Tutar</td>
@@ -52,16 +51,16 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="orderId" value="@Model.Id" />
                             <input type="hidden" name="succeed" value="true" />
-                            <button type="submit" class="btn btn-success w-100 py-2">
-                                <i class="bi bi-check-circle me-2"></i>Başarılı Test Ödemesi
+                            <button type="submit" class="btn btn-bb w-100 py-2">
+                                <i class="bi bi-check-circle me-2"></i>Siparişi Onayla ve Öde
                             </button>
                         </form>
                         <form asp-action="Simulate" method="post" class="flex-fill">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="orderId" value="@Model.Id" />
                             <input type="hidden" name="succeed" value="false" />
-                            <button type="submit" class="btn btn-outline-danger w-100 py-2">
-                                <i class="bi bi-x-circle me-2"></i>Başarısız Test Ödemesi
+                            <button type="submit" class="btn btn-outline-secondary w-100 py-2">
+                                <i class="bi bi-x-circle me-2"></i>Ödemeyi İptal Et
                             </button>
                         </form>
                     </div>

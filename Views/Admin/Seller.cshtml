@@ -68,7 +68,7 @@
 </div>
 
 <!-- Seller Detail Tabs -->
-<ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto">
+<ul class="nav nav-tabs mb-3 flex-nowrap overflow-x-auto overflow-y-hidden">
     <li class="nav-item">
         <a class="nav-link text-nowrap @(Model.ActiveTab == "ozet" ? "active fw-semibold" : "text-dark")" href="@TabUrl("ozet")">Özet</a>
     </li>
@@ -165,7 +165,7 @@
                 Kampanyalar ve Stok
                 @if (Model.IsDevelopment)
                 {
-                    <span class="badge bg-warning text-dark ms-1">Test Zaman Kaydırma</span>
+                    <span class="badge bg-light text-dark border ms-1">Zaman Ayarı</span>
                 }
             </h6>
             <span class="small text-muted">İptal işlemi geri alınamaz; ödenmiş siparişler için tam iade oluşturulur.</span>
@@ -217,7 +217,7 @@
                                             <form asp-action="DevShiftCampaignHours" method="post" class="d-inline-flex align-items-center flex-nowrap gap-1" data-confirm="Geliştirme ortamında bu kampanyanın başlangıç zamanı geri alınacak. Onaylıyor musunuz?">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="campaignId" value="@c.Id" />
-                                                <input type="hidden" name="reason" value="Test zaman kaydırma" />
+                                                <input type="hidden" name="reason" value="Zaman ayarı" />
                                                 <input type="hidden" name="returnUrl" value="@CurrentUrl("kampanyalar")" />
                                                 <input type="number" name="shiftHoursBack" value="24" min="1" max="240" class="form-control form-control-sm text-center" style="width:58px;" aria-label="Saat" />
                                                 <button type="submit" class="btn btn-sm btn-outline-primary py-0 text-nowrap">Saat Geri Al</button>

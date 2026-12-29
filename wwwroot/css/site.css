@@ -864,3 +864,407 @@ input[type="radio"] {
   align-items: center;
   justify-content: center;
 }
+
+/* =========================================================
+   Shopee-Inspired Unified Profile Layout & Order Cards
+   ========================================================= */
+.bb-account-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.bb-account-sidebar {
+    position: sticky;
+    top: 112px;
+}
+
+.bb-account-user {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid #ece7e2;
+}
+
+.bb-account-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #e5ddd5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #9b8f85;
+    font-size: 1.5rem;
+}
+
+.bb-account-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bb-account-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.bb-account-link {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 6px;
+    color: #2b2623;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.bb-account-link:hover {
+    background: #fdeee7;
+    color: #ee4d2d;
+}
+
+.bb-account-link.active {
+    color: #ee4d2d;
+    font-weight: 700;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.bb-account-subnav {
+    display: flex;
+    flex-direction: column;
+    padding-left: 2.1rem;
+    margin-bottom: 0.25rem;
+    gap: 0.1rem;
+}
+
+.bb-account-sublink {
+    font-size: 0.82rem;
+    color: #6b6159;
+    text-decoration: none;
+    padding: 0.25rem 0;
+}
+
+.bb-account-sublink:hover,
+.bb-account-sublink.active {
+    color: #ee4d2d;
+    font-weight: 600;
+}
+
+.bb-order-tabs {
+    background: #fff;
+    border: 1px solid #ece7e2;
+    border-radius: 6px;
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin-bottom: 0.75rem;
+}
+
+.bb-order-tab {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 0.85rem 0.9rem;
+    font-size: 0.88rem;
+    color: #3a3430;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+}
+
+.bb-order-tab:hover {
+    color: #ee4d2d;
+}
+
+.bb-order-tab.active {
+    color: #ee4d2d;
+    border-bottom-color: #ee4d2d;
+    font-weight: 600;
+}
+
+.bb-order-search {
+    background: #efeae6;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    padding: 0.45rem 0.85rem;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+}
+
+.bb-order-search input {
+    border: 0;
+    background: transparent;
+    width: 100%;
+    font-size: 0.86rem;
+    outline: none;
+    color: #2b2623;
+}
+
+.bb-order-card {
+    background: #fff;
+    border: 1px solid #ece7e2;
+    border-radius: 6px;
+    margin-bottom: 0.9rem;
+    overflow: hidden;
+}
+
+.bb-order-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.8rem 1.2rem;
+    border-bottom: 1px solid #f2ede8;
+}
+
+.bb-order-card-body {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9rem 1.2rem;
+    text-decoration: none;
+    color: inherit;
+    border-bottom: 1px solid #f2ede8;
+}
+
+.bb-order-card-body:hover {
+    background: #fffaf7;
+}
+
+.bb-order-thumb {
+    width: 78px;
+    height: 78px;
+    border-radius: 4px;
+    border: 1px solid #ece7e2;
+    background: #f7f4f0;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.bb-order-card-foot {
+    background: #fffdf9;
+    padding: 0.95rem 1.2rem;
+}
+
+/* Mobile responsive Profile sidebar */
+@media (max-width: 991.98px) {
+    .bb-account-layout {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .bb-account-sidebar {
+        position: static;
+        background: #fff;
+        border: 1px solid #ece7e2;
+        border-radius: 6px;
+        padding: 0.85rem;
+    }
+
+    .bb-account-nav {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding-bottom: 0.25rem;
+    }
+
+    .bb-account-link {
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .bb-account-subnav {
+        display: none;
+    }
+}
+
+/* Floating Chat Widget */
+.bb-chat-root {
+    position: fixed;
+    right: 20px;
+    bottom: 0;
+    z-index: 1070;
+}
+
+.bb-chat-fab {
+    background: #fff;
+    color: #ee4d2d;
+    border: 1px solid #ece7e2;
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.1);
+    padding: 0.55rem 1.15rem;
+    font-weight: 700;
+    font-size: 0.92rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    cursor: pointer;
+}
+
+.bb-chat-badge {
+    background: #ee4d2d;
+    color: #fff;
+    font-size: 0.7rem;
+    border-radius: 999px;
+    padding: 0.1rem 0.45rem;
+    margin-left: 0.25rem;
+}
+
+.bb-chat-panel {
+    position: fixed;
+    right: 20px;
+    bottom: 0;
+    width: 560px;
+    max-width: calc(100vw - 24px);
+    height: 430px;
+    max-height: calc(100vh - 90px);
+    background: #fff;
+    border: 1px solid #e5ddd5;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.bb-chat-header {
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid #ece7e2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fffaf7;
+}
+
+.bb-chat-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 185px minmax(0, 1fr);
+}
+
+.bb-chat-list {
+    border-right: 1px solid #ece7e2;
+    overflow-y: auto;
+}
+
+.bb-chat-item {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid #f4efea;
+    background: #fff;
+    padding: 0.6rem 0.7rem;
+    cursor: pointer;
+}
+
+.bb-chat-item:hover {
+    background: #fff7f3;
+}
+
+.bb-chat-item.active {
+    background: #fdeee7;
+    border-left: 3px solid #ee4d2d;
+}
+
+.bb-chat-thread {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.bb-chat-thread-header {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid #f2ede8;
+}
+
+.bb-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background: #faf7f4;
+}
+
+.bb-chat-msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 82%;
+}
+
+.bb-chat-msg.mine {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+.bb-chat-msg.theirs {
+    align-self: flex-start;
+    align-items: flex-start;
+}
+
+.bb-chat-bubble {
+    padding: 0.45rem 0.7rem;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    word-break: break-word;
+}
+
+.bb-chat-msg.mine .bb-chat-bubble {
+    background: #ee4d2d;
+    color: #fff;
+}
+
+.bb-chat-msg.theirs .bb-chat-bubble {
+    background: #fff;
+    border: 1px solid #ece7e2;
+    color: #2b2623;
+}
+
+.bb-chat-time {
+    font-size: 0.66rem;
+    color: #8c8178;
+    margin-top: 2px;
+}
+
+.bb-chat-form {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border-top: 1px solid #ece7e2;
+    background: #fff;
+}
+
+@media (max-width: 575.98px) {
+    .bb-chat-root,
+    .bb-chat-panel {
+        right: 12px;
+    }
+
+    .bb-chat-body {
+        grid-template-columns: 1fr;
+    }
+
+    .bb-chat-list {
+        max-height: 110px;
+        border-right: 0;
+        border-bottom: 1px solid #ece7e2;
+    }
+}

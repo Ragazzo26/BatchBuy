@@ -71,6 +71,9 @@ public class DiscountService
         return Math.Max(baseDiscount, reached.DiscountPercentage);
     }
 
+    public decimal GetCurrentActiveDiscount(Campaign campaign)
+        => DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+
     public decimal GetHighestTierDiscount(decimal baseDiscount, IEnumerable<CampaignDiscountTier> tiers)
     {
         var maxTier = tiers.OrderByDescending(t => t.DiscountPercentage).FirstOrDefault();

@@ -29,12 +29,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CashbackTransaction> CashbackTransactions => Set<CashbackTransaction>();
     public DbSet<RefundTransaction> RefundTransactions => Set<RefundTransaction>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Dispute> Disputes => Set<Dispute>();
     public DbSet<DisputeResponse> DisputeResponses => Set<DisputeResponse>();
     public DbSet<DisputeAttachment> DisputeAttachments => Set<DisputeAttachment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<CorporateInquiry> CorporateInquiries => Set<CorporateInquiry>();
     public DbSet<AdminActionLog> AdminActionLogs => Set<AdminActionLog>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -250,10 +253,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.CancellationReason).HasMaxLength(1000);
             e.Property(x => x.RowVersion).IsRowVersion();
 
-            // SQL Server-compatible filtered unique index: at most one active order per business per campaign
-            e.HasIndex(x => new { x.BusinessProfileId, x.CampaignId })
-                .IsUnique()
-                .HasFilter("[Status] <> N'Cancelled' AND [Status] <> N'Expired'");
+            // Non-unique index to allow repeat purchases of the same campaign by the same business
+            e.HasIndex(x => new { x.BusinessProfileId, x.CampaignId });
 
             e.HasOne(x => x.Campaign)
                 .WithMany(c => c.Orders)
@@ -366,6 +367,37 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Invoice (immutable snapshot per paid order)
+        builder.Entity<Invoice>(e =>
+        {
+            e.HasIndex(x => x.InvoiceNumber).IsUnique();
+            e.HasIndex(x => x.CampaignOrderId).IsUnique();
+            e.Property(x => x.InvoiceNumber).HasMaxLength(40).IsRequired();
+            e.Property(x => x.BuyerCompanyName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.BuyerEmail).HasMaxLength(200).IsRequired();
+            e.Property(x => x.BuyerPhone).HasMaxLength(40).IsRequired();
+            e.Property(x => x.DeliveryAddressSnapshot).HasMaxLength(600).IsRequired();
+            e.Property(x => x.SellerCompanyName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.SellerEmail).HasMaxLength(200).IsRequired();
+            e.Property(x => x.SellerPhone).HasMaxLength(40).IsRequired();
+            e.Property(x => x.CampaignTitle).HasMaxLength(200).IsRequired();
+            e.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.ProductImageUrl).HasMaxLength(400);
+            e.Property(x => x.UnitSymbol).HasMaxLength(20).IsRequired();
+            e.Property(x => x.OriginalUnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.AppliedDiscountPercentage).HasPrecision(5, 2);
+            e.Property(x => x.FinalUnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.Subtotal).HasPrecision(18, 2);
+            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
+            e.Property(x => x.PaymentStatusSnapshot).HasMaxLength(60).IsRequired();
+            e.Property(x => x.OrderStatusSnapshot).HasMaxLength(60).IsRequired();
+
+            e.HasOne(x => x.CampaignOrder)
+                .WithOne(o => o.Invoice)
+                .HasForeignKey<Invoice>(x => x.CampaignOrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         // Dispute
         builder.Entity<Dispute>(e =>
         {
@@ -445,6 +477,40 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.Reason).HasMaxLength(1000);
             e.Property(x => x.Details).HasMaxLength(2000);
             e.HasIndex(x => x.CreatedAtUtc);
+        });
+
+        // Conversation (1-on-1 Buyer <-> Seller chat)
+        builder.Entity<Conversation>(e =>
+        {
+            e.HasIndex(x => new { x.BuyerUserId, x.SellerBusinessProfileId }).IsUnique();
+            e.HasIndex(x => x.UpdatedAtUtc);
+
+            e.HasOne(x => x.BuyerUser)
+                .WithMany()
+                .HasForeignKey(x => x.BuyerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.SellerBusinessProfile)
+                .WithMany()
+                .HasForeignKey(x => x.SellerBusinessProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ChatMessage
+        builder.Entity<ChatMessage>(e =>
+        {
+            e.Property(x => x.Body).HasMaxLength(1500).IsRequired();
+            e.HasIndex(x => new { x.ConversationId, x.SentAtUtc });
+
+            e.HasOne(x => x.Conversation)
+                .WithMany(c => c.Messages)
+                .HasForeignKey(x => x.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(x => x.SenderUser)
+                .WithMany()
+                .HasForeignKey(x => x.SenderUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

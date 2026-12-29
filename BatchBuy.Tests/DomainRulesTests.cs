@@ -152,7 +152,30 @@ public class DomainRulesTests
     public void EnumDisplayHelper_ProvidesTurkishLabels()
     {
         Assert.Equal("Planlandı", CampaignStatus.Scheduled.ToTurkishLabel());
-        Assert.Equal("Yönetici Kontrolünde", PaymentStatus.PaidAndHeld.ToTurkishLabel());
+        Assert.Equal("Ödendi", PaymentStatus.PaidAndHeld.ToTurkishLabel());
+        Assert.Equal("Sipariş Alındı", OrderStatus.Paid.ToTurkishLabel());
+        Assert.Equal("Teslim Edildi", OrderStatus.Completed.ToTurkishLabel());
         Assert.Equal("Ek Bilgi Gerekli", VerificationStatus.MoreInformationRequired.ToTurkishLabel());
+    }
+
+    [Fact]
+    public void DynamicDiscount_UpdatesImmediatelyWhenTierTargetReached()
+    {
+        var tiers = new List<CampaignDiscountTier>
+        {
+            new() { RequiredVolume = 10, DiscountPercentage = 3m },
+            new() { RequiredVolume = 25, DiscountPercentage = 6m },
+            new() { RequiredVolume = 50, DiscountPercentage = 10m }
+        };
+
+        var beforeFirst = new Campaign { BaseDiscount = 1m, TotalPaidQuantity = 5, DiscountTiers = tiers };
+        var atFirst = new Campaign { BaseDiscount = 1m, TotalPaidQuantity = 10, DiscountTiers = tiers };
+        var atSecond = new Campaign { BaseDiscount = 1m, TotalPaidQuantity = 25, DiscountTiers = tiers };
+        var atHighest = new Campaign { BaseDiscount = 1m, TotalPaidQuantity = 50, DiscountTiers = tiers };
+
+        Assert.Equal(1m, _discountService.GetCurrentActiveDiscount(beforeFirst));
+        Assert.Equal(3m, _discountService.GetCurrentActiveDiscount(atFirst));
+        Assert.Equal(6m, _discountService.GetCurrentActiveDiscount(atSecond));
+        Assert.Equal(10m, _discountService.GetCurrentActiveDiscount(atHighest));
     }
 }

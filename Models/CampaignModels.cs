@@ -113,6 +113,7 @@ public class CampaignOrder
     public CashbackTransaction? CashbackTransaction { get; set; }
     public ICollection<RefundTransaction> RefundTransactions { get; set; } = new List<RefundTransaction>();
     public Shipment? Shipment { get; set; }
+    public Invoice? Invoice { get; set; }
     public Dispute? Dispute { get; set; }
     public ICollection<OrderStatusHistory> StatusHistory { get; set; } = new List<OrderStatusHistory>();
 }

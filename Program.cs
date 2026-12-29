@@ -112,6 +112,7 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<AuditLogService>();
 builder.Services.AddScoped<FileStorageService>();
 builder.Services.AddScoped<CampaignLifecycleService>();
+builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<OrderPaymentService>();
 builder.Services.AddScoped<DisputeRefundService>();
 

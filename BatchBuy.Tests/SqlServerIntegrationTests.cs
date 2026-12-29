@@ -164,11 +164,13 @@ public class SqlServerIntegrationTests
             InitialAmountExpected = 950m,
             Status = OrderStatus.Reserved
         };
+        // 3. Repeat orders for the same business and campaign are allowed (separate Order IDs + Invoices)
         db.CampaignOrders.Add(dupOrder);
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        db.Entry(dupOrder).State = EntityState.Detached;
+        await db.SaveChangesAsync();
+        Assert.True(dupOrder.Id > 0);
+        Assert.NotEqual(order1.Id, dupOrder.Id);
 
-        // 4. After cancelling order1, rejoining MUST succeed
+        // 4. After cancelling order1, rejoining also succeeds
         order1.Status = OrderStatus.Cancelled;
         order1.CancelledAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -189,6 +191,7 @@ public class SqlServerIntegrationTests
         db.CampaignOrders.Add(order2);
         await db.SaveChangesAsync();
         Assert.True(order2.Id > 0);
+        Assert.NotEqual(dupOrder.Id, order2.Id);
     }
 
     [Fact]

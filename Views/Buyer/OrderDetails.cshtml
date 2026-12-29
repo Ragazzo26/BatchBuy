@@ -5,19 +5,17 @@
     var orderedHistory = Model.StatusHistory.OrderByDescending(h => h.CreatedAtUtc).ToList();
     var steps = new[]
     {
-        (OrderStatus.Paid, "Ödeme Alındı", Model.PaidAtUtc),
+        (OrderStatus.Paid, "Sipariş Alındı", Model.PaidAtUtc),
         (OrderStatus.Processing, "Hazırlanıyor", Model.ProcessingAtUtc),
-        (OrderStatus.Packed, "Paketlendi", Model.PackedAtUtc),
         (OrderStatus.Shipped, "Kargoya Verildi", Model.ShippedAtUtc),
-        (OrderStatus.Completed, "Tamamlandı", Model.CompletedAtUtc)
+        (OrderStatus.Delivered, "Teslim Edildi", Model.DeliveredAtUtc ?? Model.CompletedAtUtc)
     };
     int currentStepIndex = Model.Status switch
     {
         OrderStatus.Paid => 0,
-        OrderStatus.Processing => 1,
-        OrderStatus.Packed => 2,
-        OrderStatus.Shipped => 3,
-        OrderStatus.Delivered or OrderStatus.Completed => 4,
+        OrderStatus.Processing or OrderStatus.Packed => 1,
+        OrderStatus.Shipped => 2,
+        OrderStatus.Delivered or OrderStatus.Completed => 3,
         _ => -1
     };
 }
@@ -171,13 +169,22 @@
             </table>
         </div>
 
+        @if (Model.Status is not (OrderStatus.Reserved or OrderStatus.AwaitingPayment or OrderStatus.Expired))
+        {
+            <div class="bb-card p-3 mb-3">
+                <a asp-controller="Invoice" asp-action="Details" asp-route-orderId="@Model.Id" class="btn btn-bb w-100">
+                    <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>Faturayı Görüntüle / Yazdır
+                </a>
+            </div>
+        }
+
         @if (Model.Status == OrderStatus.Shipped && Model.Dispute is null)
         {
             <div class="bb-card p-3">
                 <form asp-action="ConfirmDelivery" method="post" data-confirm="Siparişi teslim aldığınızı onaylıyor musunuz?">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="orderId" value="@Model.Id" />
-                    <button type="submit" class="btn btn-success w-100">Teslim Aldım, Siparişi Tamamla</button>
+                    <button type="submit" class="btn btn-success w-100">Teslim Aldım</button>
                 </form>
             </div>
         }

@@ -148,16 +148,22 @@ public class CampaignController : Controller
         }
 
         var existingOrder = currentBiz is not null
-            ? campaign.Orders.FirstOrDefault(o => o.BusinessProfileId == currentBiz.Id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Expired)
+            ? campaign.Orders.FirstOrDefault(o => o.BusinessProfileId == currentBiz.Id && (o.Status == OrderStatus.Reserved || o.Status == OrderStatus.AwaitingPayment))
             : null;
+        var previousOrderCount = currentBiz is not null
+            ? campaign.Orders.Count(o => o.BusinessProfileId == currentBiz.Id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Expired && o.Status != OrderStatus.Reserved && o.Status != OrderStatus.AwaitingPayment)
+            : 0;
+        var currentDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, paidVolume, campaign.DiscountTiers);
 
         ViewBag.Phase = _discountService.GetCampaignPhase(campaign, now);
         ViewBag.PaidVolume = paidVolume;
         ViewBag.HighestVolume = highestVolume;
         ViewBag.HighestDiscount = highestDiscount;
+        ViewBag.CurrentDiscount = currentDiscount;
         ViewBag.ProgressPercent = progress;
         ViewBag.ProgressCss = _discountService.GetProgressBarCssClass(progress);
         ViewBag.PaidBuyerCount = paidOrders.Select(o => o.BusinessProfileId).Distinct().Count();
+        ViewBag.PreviousOrderCount = previousOrderCount;
         ViewBag.StockRemaining = Math.Max(0, campaign.AvailableStock - paidVolume);
         ViewBag.MaxValidSinglePurchase = _discountService.GetMaxValidSinglePurchase(Math.Max(0, campaign.AvailableStock - paidVolume), campaign.MinPurchaseQuantity);
         ViewBag.CurrentBusiness = currentBiz;

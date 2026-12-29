@@ -1,0 +1,205 @@
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div id="bbChatRoot" class="bb-chat-root bb-no-print" data-unread-url="@Url.Action("UnreadCount", "Chat")" data-list-url="@Url.Action("Conversations", "Chat")" data-open-url="@Url.Action("Open", "Chat")" data-messages-url="@Url.Action("Messages", "Chat")" data-send-url="@Url.Action("Send", "Chat")">
+        <div id="bbChatToken" class="d-none">@Html.AntiForgeryToken()</div>
+
+        <!-- Floating Trigger Button (bottom-right) -->
+        <button type="button" id="bbChatToggle" class="bb-chat-fab" aria-label="Sohbet">
+            <i class="bi bi-chat-dots-fill me-1" aria-hidden="true"></i>
+            <span>Chat</span>
+            <span id="bbChatBadge" class="bb-chat-badge d-none">0</span>
+        </button>
+
+        <!-- Chat Panel -->
+        <div id="bbChatPanel" class="bb-chat-panel d-none" role="dialog" aria-label="Mesajlar">
+            <div class="bb-chat-header">
+                <div class="fw-bold small d-flex align-items-center gap-2">
+                    <i class="bi bi-chat-dots-fill text-bb-orange" aria-hidden="true"></i>
+                    <span>Chat</span>
+                </div>
+                <button type="button" id="bbChatClose" class="btn btn-sm btn-link text-muted p-0" aria-label="Kapat">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="bb-chat-body">
+                <div id="bbChatList" class="bb-chat-list">
+                    <div class="p-3 text-center text-muted small">Yükleniyor...</div>
+                </div>
+                <div class="bb-chat-thread">
+                    <div id="bbChatThreadHeader" class="bb-chat-thread-header small fw-semibold text-muted">
+                        Bir sohbet seçin
+                    </div>
+                    <div id="bbChatMessages" class="bb-chat-messages">
+                        <div class="text-center text-muted small py-5">Mesajlarınızı görmek için bir konuşma seçin veya sipariş kartındaki <strong>Chat</strong> butonuna tıklayın.</div>
+                    </div>
+                    <form id="bbChatForm" class="bb-chat-form d-none">
+                        <input type="text" id="bbChatInput" class="form-control form-control-sm" placeholder="Mesajınızı yazın..." maxlength="1500" autocomplete="off" />
+                        <button type="submit" class="btn btn-sm btn-bb px-3" aria-label="Gönder">
+                            <i class="bi bi-send-fill" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var root = document.getElementById('bbChatRoot');
+            if (!root) return;
+
+            var toggleBtn = document.getElementById('bbChatToggle');
+            var closeBtn = document.getElementById('bbChatClose');
+            var panel = document.getElementById('bbChatPanel');
+            var badge = document.getElementById('bbChatBadge');
+            var listEl = document.getElementById('bbChatList');
+            var threadHeader = document.getElementById('bbChatThreadHeader');
+            var messagesEl = document.getElementById('bbChatMessages');
+            var formEl = document.getElementById('bbChatForm');
+            var inputEl = document.getElementById('bbChatInput');
+
+            var activeConversationId = null;
+
+            function getCsrf() {
+                var tokenInput = document.querySelector('#bbChatToken input[name="__RequestVerificationToken"]');
+                return tokenInput ? tokenInput.value : '';
+            }
+
+            function esc(str) {
+                var d = document.createElement('div');
+                d.textContent = str == null ? '' : String(str);
+                return d.innerHTML;
+            }
+
+            async function refreshUnread() {
+                try {
+                    var res = await fetch(root.dataset.unreadUrl);
+                    if (!res.ok) return;
+                    var data = await res.json();
+                    var c = data.count || 0;
+                    badge.textContent = c > 99 ? '99+' : String(c);
+                    badge.classList.toggle('d-none', c <= 0);
+                } catch (_) { }
+            }
+
+            async function loadConversations(selectId) {
+                try {
+                    var res = await fetch(root.dataset.listUrl);
+                    if (!res.ok) return;
+                    var items = await res.json();
+                    if (!items.length) {
+                        listEl.innerHTML = '<div class="p-3 text-center text-muted small">Henüz sohbet yok.</div>';
+                        return;
+                    }
+                    listEl.innerHTML = items.map(function (item) {
+                        var active = selectId === item.id || activeConversationId === item.id;
+                        var unreadHtml = item.unread > 0 ? '<span class="badge rounded-pill bg-danger ms-1">' + item.unread + '</span>' : '';
+                        return '<button type="button" class="bb-chat-item' + (active ? ' active' : '') + '" data-conv-id="' + item.id + '">' +
+                            '<div class="d-flex justify-content-between align-items-center gap-1">' +
+                            '<strong class="text-truncate small">' + esc(item.name) + '</strong>' + unreadHtml +
+                            '</div>' +
+                            '<div class="text-muted text-truncate" style="font-size:0.72rem;">' + esc(item.lastMessage || item.roleLabel) + '</div>' +
+                            '</button>';
+                    }).join('');
+
+                    listEl.querySelectorAll('.bb-chat-item').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            openConversation(parseInt(btn.dataset.convId, 10));
+                        });
+                    });
+                } catch (_) {
+                    listEl.innerHTML = '<div class="p-3 text-center text-danger small">Yüklenemedi.</div>';
+                }
+            }
+
+            async function openConversation(convId) {
+                activeConversationId = convId;
+                try {
+                    var res = await fetch(root.dataset.messagesUrl + '?conversationId=' + encodeURIComponent(convId));
+                    if (!res.ok) return;
+                    var data = await res.json();
+                    threadHeader.textContent = data.name || 'Sohbet';
+                    formEl.classList.remove('d-none');
+
+                    if (!data.messages || !data.messages.length) {
+                        messagesEl.innerHTML = '<div class="text-center text-muted small py-4">Henüz mesaj yok. İlk mesajı siz yazın.</div>';
+                    } else {
+                        messagesEl.innerHTML = data.messages.map(function (m) {
+                            return '<div class="bb-chat-msg ' + (m.isMine ? 'mine' : 'theirs') + '">' +
+                                '<div class="bb-chat-bubble">' + esc(m.body) + '</div>' +
+                                '<div class="bb-chat-time">' + esc(m.sentAt) + '</div>' +
+                                '</div>';
+                        }).join('');
+                        messagesEl.scrollTop = messagesEl.scrollHeight;
+                    }
+                    loadConversations(convId);
+                    refreshUnread();
+                    inputEl.focus();
+                } catch (_) { }
+            }
+
+            function showPanel() {
+                panel.classList.remove('d-none');
+                loadConversations(activeConversationId);
+            }
+
+            toggleBtn.addEventListener('click', function () {
+                if (panel.classList.contains('d-none')) showPanel();
+                else panel.classList.add('d-none');
+            });
+
+            closeBtn.addEventListener('click', function () {
+                panel.classList.add('d-none');
+            });
+
+            formEl.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var text = inputEl.value.trim();
+                if (!text || !activeConversationId) return;
+                var fd = new FormData();
+                fd.append('__RequestVerificationToken', getCsrf());
+                fd.append('conversationId', activeConversationId);
+                fd.append('body', text);
+                inputEl.value = '';
+                try {
+                    var res = await fetch(root.dataset.sendUrl, { method: 'POST', body: fd });
+                    if (res.ok) {
+                        await openConversation(activeConversationId);
+                    }
+                } catch (_) { }
+            });
+
+            window.BatchBuyChat = {
+                openSeller: async function (sellerBusinessProfileId) {
+                    showPanel();
+                    var fd = new FormData();
+                    fd.append('__RequestVerificationToken', getCsrf());
+                    fd.append('sellerBusinessProfileId', sellerBusinessProfileId);
+                    try {
+                        var res = await fetch(root.dataset.openUrl, { method: 'POST', body: fd });
+                        var data = await res.json();
+                        if (!res.ok) {
+                            threadHeader.textContent = data.error || 'Sohbet açılamadı.';
+                            return;
+                        }
+                        await openConversation(data.id);
+                    } catch (_) { }
+                },
+                openConversation: function (convId) {
+                    showPanel();
+                    openConversation(convId);
+                }
+            };
+
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('.js-open-seller-chat');
+                if (!btn) return;
+                e.preventDefault();
+                var sid = parseInt(btn.dataset.sellerId, 10);
+                if (sid > 0) window.BatchBuyChat.openSeller(sid);
+            });
+
+            refreshUnread();
+        })();
+    </script>
+}
