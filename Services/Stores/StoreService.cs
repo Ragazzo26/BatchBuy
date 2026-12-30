@@ -12,16 +12,16 @@ public record ToggleFollowResult(bool Found, bool IsSelf, bool NowFollowing, str
 public class StoreService
 {
     private readonly ApplicationDbContext _db;
-    private readonly DiscountService _discountService;
+    private readonly CampaignQueryService _campaignQuery;
     private readonly CampaignLifecycleService _lifecycleService;
 
     public StoreService(
         ApplicationDbContext db,
-        DiscountService discountService,
+        CampaignQueryService campaignQuery,
         CampaignLifecycleService lifecycleService)
     {
         _db = db;
-        _discountService = discountService;
+        _campaignQuery = campaignQuery;
         _lifecycleService = lifecycleService;
     }
 
@@ -89,14 +89,7 @@ public class StoreService
             responseRate = (int)Math.Round((decimal)repliedCount / sellerConvIds.Count * 100m, MidpointRounding.AwayFromZero);
         }
 
-        var campaigns = await _db.Campaigns
-            .AsNoTracking()
-            .Include(c => c.Product).ThenInclude(p => p.Category)
-            .Include(c => c.Product).ThenInclude(p => p.Images)
-            .Include(c => c.SellerBusinessProfile).ThenInclude(s => s.User)
-            .Include(c => c.MeasurementUnit)
-            .Include(c => c.DiscountTiers)
-            .Include(c => c.Orders)
+        var campaigns = await _campaignQuery.QueryCampaignsWithDetails()
             .Where(c => c.SellerBusinessProfileId == seller.Id && c.Status == CampaignStatus.Active && c.Product.IsActive)
             .OrderByDescending(c => c.IsFeatured)
             .ThenByDescending(c => c.CreatedAtUtc)
@@ -120,7 +113,7 @@ public class StoreService
             .OrderBy(c => c.Name)
             .ToListAsync();
 
-        var cards = campaigns.Select(c => MapToCard(c, now)).ToList();
+        var cards = _campaignQuery.MapToCards(campaigns, now);
 
         IEnumerable<CampaignCardViewModel> filteredProducts = cards;
         if (categoryId.HasValue)
@@ -208,47 +201,5 @@ public class StoreService
 
         await _db.SaveChangesAsync();
         return new ToggleFollowResult(true, false, nowFollowing, seller.CompanyName);
-    }
-
-    private CampaignCardViewModel MapToCard(Campaign c, DateTime now)
-    {
-        var paidOrders = c.Orders
-            .Where(o => o.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Packed or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Completed or OrderStatus.Disputed)
-            .ToList();
-        var paidVolume = paidOrders.Sum(o => o.Quantity);
-        var highestVolume = _discountService.GetHighestTierVolume(c.DiscountTiers);
-        var highestDiscount = _discountService.GetHighestTierDiscount(c.BaseDiscount, c.DiscountTiers);
-        var activeDiscount = _discountService.DetermineFinalDiscount(c.BaseDiscount, paidVolume, c.DiscountTiers);
-        var progress = _discountService.CalculateProgressPercent(paidVolume, highestVolume);
-
-        return new CampaignCardViewModel
-        {
-            Id = c.Id,
-            Title = c.Title,
-            ProductName = c.Product.Name,
-            CategoryName = c.Product.Category.Name,
-            SupplierName = c.SellerBusinessProfile.CompanyName,
-            UnitSymbol = c.MeasurementUnit.Symbol,
-            ImageUrl = ImageHelper.GetPrimaryProductImageUrl(c.Product),
-            ReferencePrice = c.Product.ReferenceUnitPrice,
-            CampaignUnitPrice = c.CampaignUnitPrice,
-            BaseDiscount = activeDiscount,
-            BaseDiscountPrice = CurrencyHelper.CalculateAmount(1, c.CampaignUnitPrice, activeDiscount),
-            HighestTierDiscount = highestDiscount,
-            HighestTierPrice = CurrencyHelper.CalculateAmount(1, c.CampaignUnitPrice, highestDiscount),
-            PaidVolume = paidVolume,
-            HighestTierVolume = highestVolume,
-            ProgressPercent = progress,
-            ProgressCssClass = _discountService.GetProgressBarCssClass(progress),
-            PaidBuyerCount = paidOrders.Select(o => o.BusinessProfileId).Distinct().Count(),
-            StockRemaining = Math.Max(0, c.AvailableStock - paidVolume),
-            MinPurchaseQuantity = c.MinPurchaseQuantity,
-            Status = c.Status,
-            Phase = _discountService.GetCampaignPhase(c, now),
-            StartTimeUtc = c.StartTimeUtc,
-            EndTimeUtc = c.EndTimeUtc,
-            IsProductActive = c.Product.IsActive,
-            IsSellerActive = c.SellerBusinessProfile.User.IsActive
-        };
     }
 }

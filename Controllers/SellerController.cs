@@ -16,7 +16,8 @@ public class SellerController : Controller
 {
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly FileStorageService _fileStorage;
+    private readonly ProductService _productService;
+    private readonly OrderPaymentService _orderPaymentService;
     private readonly DiscountService _discountService;
     private readonly DisputeRefundService _disputeRefundService;
     private readonly CampaignLifecycleService _lifecycleService;
@@ -24,14 +25,16 @@ public class SellerController : Controller
     public SellerController(
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
-        FileStorageService fileStorage,
+        ProductService productService,
+        OrderPaymentService orderPaymentService,
         DiscountService discountService,
         DisputeRefundService disputeRefundService,
         CampaignLifecycleService lifecycleService)
     {
         _db = db;
         _userManager = userManager;
-        _fileStorage = fileStorage;
+        _productService = productService;
+        _orderPaymentService = orderPaymentService;
         _discountService = discountService;
         _disputeRefundService = disputeRefundService;
         _lifecycleService = lifecycleService;
@@ -81,26 +84,10 @@ public class SellerController : Controller
         var biz = await GetApprovedSellerBusinessAsync();
         if (biz is null) return Challenge();
 
-        var products = await _db.Products
-            .Include(p => p.Category)
-            .Include(p => p.MeasurementUnit)
-            .Include(p => p.Images)
-            .Where(p => p.SellerBusinessProfileId == biz.Id)
-            .OrderByDescending(p => p.CreatedAtUtc)
-            .ToListAsync();
-
-        ViewBag.Categories = await _db.ProductCategories
-            .Include(c => c.ParentCategory)
-            .Where(c => c.IsActive)
-            .OrderBy(c => c.ParentCategory != null ? c.ParentCategory.DisplayOrder : c.DisplayOrder)
-            .ThenBy(c => c.ParentCategoryId.HasValue)
-            .ThenBy(c => c.Name)
-            .ToListAsync();
-        ViewBag.ParentCategories = await _db.ProductCategories
-            .Where(c => c.IsActive && c.ParentCategoryId == null)
-            .OrderBy(c => c.DisplayOrder)
-            .ToListAsync();
-        ViewBag.Units = await _db.MeasurementUnits.Where(u => u.IsActive).OrderBy(u => u.Name).ToListAsync();
+        var products = await _productService.GetSellerProductsAsync(biz.Id);
+        ViewBag.Categories = await _productService.GetActiveCategoriesAsync();
+        ViewBag.ParentCategories = await _productService.GetActiveParentCategoriesAsync();
+        ViewBag.Units = await _productService.GetActiveUnitsAsync();
         ViewBag.Business = biz;
         return View(products);
     }
@@ -109,40 +96,8 @@ public class SellerController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddSubcategory(int parentCategoryId, string name)
     {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            TempData["ErrorMessage"] = "Alt kategori adı zorunludur.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        var parent = await _db.ProductCategories.FirstOrDefaultAsync(c => c.Id == parentCategoryId && c.ParentCategoryId == null && c.IsActive);
-        if (parent is null)
-        {
-            TempData["ErrorMessage"] = "Lütfen geçerli bir ana kategori seçiniz.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        var cleanName = name.Trim();
-        var cleanSlug = GenerateSlug(cleanName);
-        var exists = await _db.ProductCategories.AnyAsync(c =>
-            c.Slug == cleanSlug || c.Name.ToLower() == cleanName.ToLower());
-        if (exists)
-        {
-            TempData["ErrorMessage"] = $"'{cleanName}' kategorisi zaten mevcut.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        _db.ProductCategories.Add(new ProductCategory
-        {
-            ParentCategoryId = parent.Id,
-            Name = cleanName,
-            Slug = cleanSlug,
-            IconClass = parent.IconClass,
-            IsActive = true,
-            DisplayOrder = await _db.ProductCategories.CountAsync(c => c.ParentCategoryId == parent.Id) + 1
-        });
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"'{cleanName}' alt kategorisi eklendi.";
+        var result = await _productService.AddSubcategoryAsync(parentCategoryId, name);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Products));
     }
 
@@ -150,43 +105,12 @@ public class SellerController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddUnit(string name, string symbol)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(symbol))
-        {
-            TempData["ErrorMessage"] = "Birim adı ve sembolü zorunludur.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        var cleanName = name.Trim();
-        var cleanSymbol = symbol.Trim().ToLowerInvariant();
-        var exists = await _db.MeasurementUnits.AnyAsync(u =>
-            u.Symbol.ToLower() == cleanSymbol || u.Name.ToLower() == cleanName.ToLower());
-        if (exists)
-        {
-            TempData["ErrorMessage"] = $"'{cleanName} ({cleanSymbol})' birimi zaten mevcut.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        _db.MeasurementUnits.Add(new MeasurementUnit
-        {
-            Name = cleanName,
-            Symbol = cleanSymbol,
-            IsActive = true
-        });
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"'{cleanName} ({cleanSymbol})' birimi eklendi.";
+        var result = await _productService.AddUnitAsync(name, symbol);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Products));
     }
 
-    public static string GenerateSlug(string text)
-    {
-        var s = text.Trim().ToLowerInvariant()
-            .Replace('ç', 'c').Replace('ğ', 'g').Replace('ı', 'i')
-            .Replace('ö', 'o').Replace('ş', 's').Replace('ü', 'u');
-        var chars = s.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray();
-        var raw = new string(chars);
-        while (raw.Contains("--")) raw = raw.Replace("--", "-");
-        return raw.Trim('-');
-    }
+    public static string GenerateSlug(string text) => ProductService.GenerateSlug(text);
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -201,55 +125,15 @@ public class SellerController : Controller
         IFormFile? image)
     {
         var biz = await GetApprovedSellerBusinessAsync();
-        if (biz is null || biz.VerificationStatus != VerificationStatus.Approved || !biz.User.IsActive)
+        if (biz is null)
         {
             TempData["ErrorMessage"] = "Ürün eklemek için işletme doğrulamanızın onaylanmış olması gerekir.";
             return RedirectToAction(nameof(Products));
         }
 
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(description) || referenceUnitPrice <= 0)
-        {
-            TempData["ErrorMessage"] = "Ürün adı, açıklaması ve pozitif referans fiyatı zorunludur.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        var product = new Product
-        {
-            SellerBusinessProfileId = biz.Id,
-            CategoryId = categoryId,
-            MeasurementUnitId = measurementUnitId,
-            Name = name.Trim(),
-            Brand = brand?.Trim(),
-            Sku = sku?.Trim(),
-            Description = description.Trim(),
-            ReferenceUnitPrice = CurrencyHelper.RoundMoney(referenceUnitPrice),
-            IsActive = true,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        if (image is not null && image.Length > 0)
-        {
-            var saved = await _fileStorage.SaveProductImageAsync(image);
-            if (!saved.Success)
-            {
-                TempData["ErrorMessage"] = saved.Error;
-                return RedirectToAction(nameof(Products));
-            }
-            product.Images.Add(new ProductImage
-            {
-                StoredFileName = saved.StoredFileName!,
-                OriginalFileName = Path.GetFileName(image.FileName),
-                ContentType = saved.ContentType!,
-                FileSizeBytes = saved.FileSize,
-                SortOrder = 0,
-                IsPrimary = true,
-                IsActive = true
-            });
-        }
-
-        _db.Products.Add(product);
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = "Ürün başarıyla eklendi ve yayınlandı.";
+        var result = await _productService.CreateProductAsync(
+            biz, name, categoryId, measurementUnitId, referenceUnitPrice, brand, sku, description, image);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Products));
     }
 
@@ -260,34 +144,9 @@ public class SellerController : Controller
         var biz = await GetApprovedSellerBusinessAsync();
         if (biz is null) return Challenge();
 
-        var product = await _db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == productId && p.SellerBusinessProfileId == biz.Id);
-        if (product is null) return NotFound();
-
-        if (product.Images.Count(i => i.IsActive) >= 5)
-        {
-            TempData["ErrorMessage"] = "Bir ürün için en fazla 5 görsel yüklenebilir.";
-            return RedirectToAction(nameof(Products));
-        }
-
-        var saved = await _fileStorage.SaveProductImageAsync(image);
-        if (!saved.Success)
-        {
-            TempData["ErrorMessage"] = saved.Error;
-            return RedirectToAction(nameof(Products));
-        }
-
-        product.Images.Add(new ProductImage
-        {
-            StoredFileName = saved.StoredFileName!,
-            OriginalFileName = Path.GetFileName(image.FileName),
-            ContentType = saved.ContentType!,
-            FileSizeBytes = saved.FileSize,
-            SortOrder = product.Images.Count,
-            IsPrimary = !product.Images.Any(i => i.IsPrimary && i.IsActive),
-            IsActive = true
-        });
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = "Ürün görseli yüklendi.";
+        var result = await _productService.UploadProductImageAsync(biz.Id, productId, image);
+        if (result.NotFound) return NotFound();
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Products));
     }
 
@@ -533,47 +392,9 @@ public class SellerController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (biz is null || user is null) return Challenge();
 
-        var order = await _db.CampaignOrders
-            .Include(o => o.Campaign)
-            .Include(o => o.BusinessProfile)
-            .FirstOrDefaultAsync(o => o.Id == orderId && o.Campaign.SellerBusinessProfileId == biz.Id);
-
-        if (order is null) return NotFound();
-        if (order.Status != OrderStatus.Paid)
-        {
-            TempData["ErrorMessage"] = "Yalnızca 'Sipariş Alındı' durumundaki siparişler hazırlanmaya alınabilir.";
-            return RedirectToAction(nameof(Orders));
-        }
-
-        var now = DateTime.UtcNow;
-        var prev = order.Status;
-        order.Status = OrderStatus.Processing;
-        order.ProcessingAtUtc = now;
-        order.UpdatedAtUtc = now;
-
-        _db.OrderStatusHistories.Add(new OrderStatusHistory
-        {
-            CampaignOrderId = order.Id,
-            PreviousStatus = prev,
-            NewStatus = OrderStatus.Processing,
-            ChangedByUserId = user.Id,
-            ActorRole = "Seller",
-            Note = "Satıcı sipariş hazırlığına başladı.",
-            CreatedAtUtc = now
-        });
-
-        _db.Notifications.Add(new Notification
-        {
-            UserId = order.BusinessProfile.UserId,
-            Type = NotificationType.OrderShipped,
-            Title = "Siparişiniz Hazırlanıyor",
-            Message = $"#{order.Id} numaralı siparişiniz satıcı tarafından hazırlanmaya başlandı.",
-            TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
-            CreatedAtUtc = now
-        });
-
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"#{order.Id} numaralı sipariş hazırlanıyor durumuna alındı.";
+        var (found, succeeded, message) = await _orderPaymentService.MarkOrderProcessingAsync(biz.Id, user.Id, orderId);
+        if (!found) return NotFound();
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Orders));
     }
 
@@ -585,53 +406,9 @@ public class SellerController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (biz is null || user is null) return Challenge();
 
-        var order = await _db.CampaignOrders
-            .Include(o => o.Campaign)
-            .Include(o => o.BusinessProfile)
-            .FirstOrDefaultAsync(o => o.Id == orderId && o.Campaign.SellerBusinessProfileId == biz.Id);
-
-        if (order is null) return NotFound();
-        if (order.Campaign.Status != CampaignStatus.Settled)
-        {
-            TempData["ErrorMessage"] = "Paketleme yalnızca sonuçlanmış kampanyalarda yapılabilir.";
-            return RedirectToAction(nameof(Orders));
-        }
-
-        if (order.Status != OrderStatus.Processing)
-        {
-            TempData["ErrorMessage"] = "Paketleme için sipariş önce 'Hazırlanıyor' aşamasında olmalıdır.";
-            return RedirectToAction(nameof(Orders));
-        }
-
-        var now = DateTime.UtcNow;
-        var prev = order.Status;
-        order.Status = OrderStatus.Packed;
-        order.PackedAtUtc = now;
-        order.UpdatedAtUtc = now;
-
-        _db.OrderStatusHistories.Add(new OrderStatusHistory
-        {
-            CampaignOrderId = order.Id,
-            PreviousStatus = prev,
-            NewStatus = OrderStatus.Packed,
-            ChangedByUserId = user.Id,
-            ActorRole = "Seller",
-            Note = "Sipariş paketlendi, kargoya verilmeye hazır.",
-            CreatedAtUtc = now
-        });
-
-        _db.Notifications.Add(new Notification
-        {
-            UserId = order.BusinessProfile.UserId,
-            Type = NotificationType.OrderShipped,
-            Title = "Siparişiniz Paketlendi",
-            Message = $"#{order.Id} numaralı siparişiniz paketlendi ve kargoya verilmek üzere hazır.",
-            TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
-            CreatedAtUtc = now
-        });
-
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"#{order.Id} numaralı sipariş paketlendi olarak işaretlendi.";
+        var (found, succeeded, message) = await _orderPaymentService.MarkOrderPackedAsync(biz.Id, user.Id, orderId);
+        if (!found) return NotFound();
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Orders));
     }
 
@@ -643,75 +420,10 @@ public class SellerController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (biz is null || user is null) return Challenge();
 
-        var order = await _db.CampaignOrders
-            .Include(o => o.Campaign)
-            .Include(o => o.BusinessProfile)
-            .Include(o => o.Shipment)
-            .FirstOrDefaultAsync(o => o.Id == orderId && o.Campaign.SellerBusinessProfileId == biz.Id);
-
-        if (order is null) return NotFound();
-        if (order.Status is not (OrderStatus.Processing or OrderStatus.Packed))
-        {
-            TempData["ErrorMessage"] = "Kargoya verilmeden önce sipariş 'Hazırlanıyor' aşamasında olmalıdır.";
-            return RedirectToAction(nameof(Orders));
-        }
-
-        var now = DateTime.UtcNow;
-        var shippedUtc = shippedDate.HasValue
-            ? TurkeyTimeHelper.IstanbulToUtc(shippedDate.Value)
-            : now;
-
-        var safeCarrier = string.IsNullOrWhiteSpace(carrierName) ? "İç Teslimat" : carrierName.Trim();
-        var safeTracking = string.IsNullOrWhiteSpace(trackingNumber) ? $"BB-{order.Id:D6}" : trackingNumber.Trim();
-
-        if (order.Shipment is null)
-        {
-            _db.Shipments.Add(new Shipment
-            {
-                CampaignOrderId = order.Id,
-                CarrierName = safeCarrier,
-                TrackingNumber = safeTracking,
-                ShippedAtUtc = shippedUtc,
-                Notes = notes?.Trim()
-            });
-        }
-        else
-        {
-            order.Shipment.CarrierName = safeCarrier;
-            order.Shipment.TrackingNumber = safeTracking;
-            order.Shipment.ShippedAtUtc = shippedUtc;
-            order.Shipment.Notes = notes?.Trim();
-            order.Shipment.UpdatedAtUtc = now;
-        }
-
-        var prev = order.Status;
-        order.Status = OrderStatus.Shipped;
-        order.ShippedAtUtc = shippedUtc;
-        order.UpdatedAtUtc = now;
-
-        _db.OrderStatusHistories.Add(new OrderStatusHistory
-        {
-            CampaignOrderId = order.Id,
-            PreviousStatus = prev,
-            NewStatus = OrderStatus.Shipped,
-            ChangedByUserId = user.Id,
-            ActorRole = "Seller",
-            Note = string.IsNullOrWhiteSpace(notes) ? "Sipariş kargoya verildi." : notes.Trim(),
-            CreatedAtUtc = now
-        });
-
-        _db.Notifications.Add(new Notification
-        {
-            UserId = order.BusinessProfile.UserId,
-            Type = NotificationType.OrderShipped,
-            Title = "Siparişiniz Kargoya Verildi",
-            Message = $"#{order.Id} numaralı siparişiniz kargoya verildi.",
-            TargetUrl = $"/Buyer/OrderDetails/{order.Id}",
-            CreatedAtUtc = now
-        });
-
-        await _db.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"#{order.Id} numaralı sipariş kargoya verildi.";
+        var (found, succeeded, message) = await _orderPaymentService.ShipOrderAsync(
+            biz.Id, user.Id, orderId, carrierName, trackingNumber, shippedDate, notes);
+        if (!found) return NotFound();
+        TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Orders));
     }
 

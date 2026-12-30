@@ -30,10 +30,11 @@ public class NotificationService
     }
 
     public Task<int> GetUnreadCountAsync(string userId)
-        => _db.Notifications.CountAsync(n => n.UserId == userId && !n.IsRead);
+        => _db.Notifications.AsNoTracking().CountAsync(n => n.UserId == userId && !n.IsRead);
 
     public Task<List<Notification>> GetForUserAsync(string userId, int take = 50)
         => _db.Notifications
+            .AsNoTracking()
             .Where(n => n.UserId == userId)
             .OrderByDescending(n => n.CreatedAtUtc)
             .Take(take)

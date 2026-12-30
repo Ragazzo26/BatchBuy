@@ -110,14 +110,17 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<PasswordService>();
 builder.Services.AddScoped<DiscountService>();
+builder.Services.AddScoped<CampaignQueryService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<AuditLogService>();
 builder.Services.AddScoped<FileStorageService>();
 builder.Services.AddScoped<CampaignLifecycleService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<OrderPaymentService>();
+builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<DisputeRefundService>();
 builder.Services.AddScoped<StoreService>();
+builder.Services.AddScoped<AdminGovernanceService>();
 
 // Background campaign scheduler
 builder.Services.AddHostedService<CampaignSchedulerHostedService>();

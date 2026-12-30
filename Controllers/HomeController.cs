@@ -14,16 +14,16 @@ namespace BatchBuy.Controllers;
 public class HomeController : Controller
 {
     private readonly ApplicationDbContext _db;
-    private readonly DiscountService _discountService;
+    private readonly CampaignQueryService _campaignQuery;
     private readonly CampaignLifecycleService _lifecycleService;
 
     public HomeController(
         ApplicationDbContext db,
-        DiscountService discountService,
+        CampaignQueryService campaignQuery,
         CampaignLifecycleService lifecycleService)
     {
         _db = db;
-        _discountService = discountService;
+        _campaignQuery = campaignQuery;
         _lifecycleService = lifecycleService;
     }
 
@@ -39,14 +39,7 @@ public class HomeController : Controller
             .ToListAsync();
 
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var activeCampaignsQuery = _db.Campaigns
-            .AsNoTracking()
-            .Include(c => c.Product).ThenInclude(p => p.Category)
-            .Include(c => c.Product).ThenInclude(p => p.Images)
-            .Include(c => c.SellerBusinessProfile).ThenInclude(s => s.User)
-            .Include(c => c.MeasurementUnit)
-            .Include(c => c.DiscountTiers)
-            .Include(c => c.Orders)
+        var activeCampaignsQuery = _campaignQuery.QueryCampaignsWithDetails()
             .Where(c => c.Status == CampaignStatus.Active);
 
         if (!string.IsNullOrEmpty(currentUserId))
@@ -54,12 +47,13 @@ public class HomeController : Controller
 
         var activeCampaigns = await activeCampaignsQuery.ToListAsync();
 
-        var cards = activeCampaigns.Select(c => MapToCard(c, now)).ToList();
+        var cards = _campaignQuery.MapToCards(activeCampaigns, now);
 
         var vm = new HomeIndexViewModel
         {
             Categories = categories,
-            FeaturedCampaigns = activeCampaigns.OrderByDescending(c => c.IsFeatured).ThenByDescending(c => c.CreatedAtUtc).Select(c => MapToCard(c, now)).Take(4).ToList(),
+            FeaturedCampaigns = _campaignQuery.MapToCards(
+                activeCampaigns.OrderByDescending(c => c.IsFeatured).ThenByDescending(c => c.CreatedAtUtc).Take(4), now),
             ClosingSoonCampaigns = cards.Where(c => c.EndTimeUtc <= now.AddHours(48)).OrderBy(c => c.EndTimeUtc).Take(4).ToList(),
             PopularCampaigns = cards.OrderByDescending(c => c.PaidBuyerCount).ThenByDescending(c => c.PaidVolume).Take(4).ToList()
         };
@@ -113,48 +107,5 @@ public class HomeController : Controller
     public IActionResult Error()
     {
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
-
-    private CampaignCardViewModel MapToCard(Campaign c, DateTime now)
-    {
-        var paidOrders = c.Orders
-            .Where(o => o.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Completed or OrderStatus.Disputed)
-            .ToList();
-
-        var paidVolume = paidOrders.Sum(o => o.Quantity);
-        var highestVolume = _discountService.GetHighestTierVolume(c.DiscountTiers);
-        var highestDiscount = _discountService.GetHighestTierDiscount(c.BaseDiscount, c.DiscountTiers);
-        var progress = _discountService.CalculateProgressPercent(paidVolume, highestVolume);
-        var primaryImg = ImageHelper.GetPrimaryProductImageUrl(c.Product);
-
-        return new CampaignCardViewModel
-        {
-            Id = c.Id,
-            Title = c.Title,
-            ProductName = c.Product.Name,
-            CategoryName = c.Product.Category.Name,
-            SupplierName = c.SellerBusinessProfile.CompanyName,
-            UnitSymbol = c.MeasurementUnit.Symbol,
-            ImageUrl = primaryImg,
-            ReferencePrice = c.Product.ReferenceUnitPrice,
-            CampaignUnitPrice = c.CampaignUnitPrice,
-            BaseDiscount = c.BaseDiscount,
-            BaseDiscountPrice = CurrencyHelper.CalculateAmount(1, c.CampaignUnitPrice, c.BaseDiscount),
-            HighestTierDiscount = highestDiscount,
-            HighestTierPrice = CurrencyHelper.CalculateAmount(1, c.CampaignUnitPrice, highestDiscount),
-            PaidVolume = paidVolume,
-            HighestTierVolume = highestVolume,
-            ProgressPercent = progress,
-            ProgressCssClass = _discountService.GetProgressBarCssClass(progress),
-            PaidBuyerCount = paidOrders.Select(o => o.BusinessProfileId).Distinct().Count(),
-            StockRemaining = Math.Max(0, c.AvailableStock - paidVolume),
-            MinPurchaseQuantity = c.MinPurchaseQuantity,
-            Status = c.Status,
-            Phase = _discountService.GetCampaignPhase(c, now),
-            StartTimeUtc = c.StartTimeUtc,
-            EndTimeUtc = c.EndTimeUtc,
-            IsProductActive = c.Product.IsActive,
-            IsSellerActive = c.SellerBusinessProfile.User.IsActive
-        };
     }
 }
