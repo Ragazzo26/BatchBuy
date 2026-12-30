@@ -174,7 +174,7 @@ public class CampaignLifecycleService
             }
 
             var paidOrders = campaign.Orders
-                .Where(o => o.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Completed or OrderStatus.Disputed)
+                .Where(o => CampaignQueryService.IsPaidOrderStatus(o.Status))
                 .ToList();
 
             var totalPaidVolume = paidOrders.Sum(o => o.Quantity);

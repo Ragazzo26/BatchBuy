@@ -56,7 +56,7 @@ public class DisputeRefundService
                 if (sellerBusinessProfileId != campaign.SellerBusinessProfileId)
                     return new OperationResult(false, "Bu kampanyayı iptal etme yetkiniz yok.");
 
-                var hasPaidOrders = campaign.Orders.Any(o => o.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Completed or OrderStatus.Disputed);
+                var hasPaidOrders = campaign.Orders.Any(o => CampaignQueryService.IsPaidOrderStatus(o.Status));
                 if (campaign.Status == CampaignStatus.Active && hasPaidOrders)
                     return new OperationResult(false, "Ödenmiş siparişi bulunan aktif kampanyayı satıcı iptal edemez. Yöneticiye başvurunuz.");
             }
@@ -76,7 +76,7 @@ public class DisputeRefundService
                     order.CancellationReason = effectiveReason;
                     order.UpdatedAtUtc = now;
                 }
-                else if (order.Status is OrderStatus.Paid or OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Completed or OrderStatus.Disputed)
+                else if (CampaignQueryService.IsPaidOrderStatus(order.Status))
                 {
                     await IssueFullRefundInternalAsync(order, actorUserId, $"Kampanya iptali: {effectiveReason}", now);
                 }

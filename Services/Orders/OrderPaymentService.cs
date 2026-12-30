@@ -41,6 +41,7 @@ public class OrderPaymentService
             .Where(o => o.CampaignId == campaign.Id
                         && (o.Status == OrderStatus.Paid
                             || o.Status == OrderStatus.Processing
+                            || o.Status == OrderStatus.Packed
                             || o.Status == OrderStatus.Shipped
                             || o.Status == OrderStatus.Delivered
                             || o.Status == OrderStatus.Completed

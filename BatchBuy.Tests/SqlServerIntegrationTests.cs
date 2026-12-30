@@ -623,8 +623,16 @@ public class SqlServerIntegrationTests
         var proc = await lifecycleService.MarkOrderProcessingAsync(sellerBiz.Id, sellerUser.Id, order.Id);
         Assert.True(proc.Found && proc.Succeeded);
 
+        // Repeated MarkOrderProcessingAsync must be rejected and NOT duplicate history
+        var procRepeat = await lifecycleService.MarkOrderProcessingAsync(sellerBiz.Id, sellerUser.Id, order.Id);
+        Assert.True(procRepeat.Found && !procRepeat.Succeeded);
+
         var ship = await lifecycleService.ShipOrderAsync(sellerBiz.Id, sellerUser.Id, order.Id, "İç Teslimat", $"BB-{order.Id:D6}", null, "Yola çıktı");
         Assert.True(ship.Found && ship.Succeeded);
+
+        // Repeated ShipOrderAsync must be rejected and NOT duplicate history
+        var shipRepeat = await lifecycleService.ShipOrderAsync(sellerBiz.Id, sellerUser.Id, order.Id, "İç Teslimat", $"BB-{order.Id:D6}", null, "Tekrar");
+        Assert.True(shipRepeat.Found && !shipRepeat.Succeeded);
 
         var history = await db.OrderStatusHistories.AsNoTracking()
             .Where(h => h.CampaignOrderId == order.Id)
