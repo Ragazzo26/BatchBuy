@@ -56,10 +56,11 @@ public class CheckoutController : Controller
 
         if (order is null) return NotFound();
         var activeDiscount = order.Campaign.BaseDiscount;
+        var projectedVolume = order.Campaign.TotalPaidQuantity + order.Quantity;
         if (order.Campaign.DiscountTiers.Any())
         {
             var reached = order.Campaign.DiscountTiers
-                .Where(t => order.Campaign.TotalPaidQuantity >= t.RequiredVolume)
+                .Where(t => projectedVolume >= t.RequiredVolume)
                 .OrderByDescending(t => t.RequiredVolume)
                 .FirstOrDefault();
             if (reached is not null)
@@ -100,6 +101,117 @@ public class CheckoutController : Controller
         {
             TempData["ErrorMessage"] = result.Message;
             return RedirectToAction(nameof(Pay), new { orderId });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PayMultiple(string orderIds)
+    {
+        var uid = _userManager.GetUserId(User);
+        var biz = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == uid);
+        if (biz is null)
+        {
+            TempData["ErrorMessage"] = "Ödeme işleminden önce işletme bilgilerinizi tamamlamalısınız.";
+            return RedirectToAction("Profile", "Business");
+        }
+
+        var parsedIds = (orderIds ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var id) ? id : 0)
+            .Where(id => id > 0)
+            .Distinct()
+            .ToList();
+
+        if (parsedIds.Count == 0)
+            return RedirectToAction("Index", "Cart");
+
+        var orders = await _db.CampaignOrders
+            .Include(o => o.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
+            .Include(o => o.Campaign).ThenInclude(c => c.MeasurementUnit)
+            .Include(o => o.Campaign).ThenInclude(c => c.DiscountTiers)
+            .Include(o => o.Campaign).ThenInclude(c => c.SellerBusinessProfile)
+            .Include(o => o.Payments)
+            .Where(o => parsedIds.Contains(o.Id) && o.BusinessProfileId == biz.Id)
+            .OrderBy(o => o.Id)
+            .ToListAsync();
+
+        if (orders.Count == 0)
+            return NotFound();
+
+        var discounts = new Dictionary<int, decimal>();
+        foreach (var order in orders)
+        {
+            var activeDiscount = order.Campaign.BaseDiscount;
+            var projectedVolume = order.Campaign.TotalPaidQuantity + order.Quantity;
+            if (order.Campaign.DiscountTiers.Any())
+            {
+                var reached = order.Campaign.DiscountTiers
+                    .Where(t => projectedVolume >= t.RequiredVolume)
+                    .OrderByDescending(t => t.RequiredVolume)
+                    .FirstOrDefault();
+                if (reached is not null)
+                    activeDiscount = Math.Max(activeDiscount, reached.DiscountPercentage);
+            }
+            discounts[order.Id] = activeDiscount;
+        }
+
+        ViewBag.ActiveDiscounts = discounts;
+        ViewBag.TestPaymentsAllowed = IsTestPaymentAllowed();
+        return View(orders);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("sensitive")]
+    public async Task<IActionResult> SimulateMultiple(int[] orderIds, bool succeed)
+    {
+        if (!IsTestPaymentAllowed())
+        {
+            TempData["ErrorMessage"] = "Ödeme yöntemi şu anda kullanılamıyor.";
+            return RedirectToAction("Index", "Cart");
+        }
+
+        var uid = _userManager.GetUserId(User);
+        var biz = await _db.BusinessProfiles.FirstOrDefaultAsync(b => b.UserId == uid);
+        if (biz is null)
+        {
+            TempData["ErrorMessage"] = "Ödeme işleminden önce işletme bilgilerinizi tamamlamalısınız.";
+            return RedirectToAction("Profile", "Business");
+        }
+
+        var distinctIds = (orderIds ?? Array.Empty<int>()).Where(id => id > 0).Distinct().ToList();
+        if (distinctIds.Count == 0)
+            return RedirectToAction("Index", "Cart");
+
+        int okCount = 0;
+        var failedMessages = new List<string>();
+
+        // Process each selected order independently so a failure in one does not roll back others
+        foreach (var orderId in distinctIds)
+        {
+            var result = await _orderPaymentService.SimulatePaymentAsync(orderId, biz.Id, succeed);
+            if (result.Success)
+            {
+                okCount++;
+            }
+            else
+            {
+                failedMessages.Add($"#{orderId}: {result.Message}");
+            }
+        }
+
+        if (succeed)
+        {
+            if (okCount > 0)
+                TempData["SuccessMessage"] = $"{okCount} sipariş başarıyla onaylandı ve faturaları oluşturuldu.";
+            if (failedMessages.Count > 0)
+                TempData["ErrorMessage"] = "Tamamlanamayan siparişler: " + string.Join(" | ", failedMessages);
+            return RedirectToAction("Profile", "Business", new { section = "siparislerim" });
+        }
+        else
+        {
+            TempData["ErrorMessage"] = $"{distinctIds.Count} sipariş iptal edildi ve sepetten kaldırıldı.";
+            return RedirectToAction("Index", "Cart");
         }
     }
 }

@@ -141,7 +141,7 @@ public class OrderPaymentService
         if (!capCheck.Allowed)
             return new OperationResult(false, capCheck.Reason!);
 
-        var activeDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+        var activeDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity + quantity, campaign.DiscountTiers);
         var expectedAmount = CurrencyHelper.CalculateAmount(quantity, campaign.CampaignUnitPrice, activeDiscount);
         var order = new CampaignOrder
         {
@@ -237,7 +237,7 @@ public class OrderPaymentService
         if (!capCheck.Allowed)
             return new OperationResult(false, capCheck.Reason!);
 
-        var activeDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+        var activeDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity + quantity, campaign.DiscountTiers);
         var expectedAmount = CurrencyHelper.CalculateAmount(quantity, campaign.CampaignUnitPrice, activeDiscount);
         var order = new CampaignOrder
         {
@@ -360,18 +360,42 @@ public class OrderPaymentService
             if (unpaid.Status is not (OrderStatus.Reserved or OrderStatus.AwaitingPayment))
                 return new OperationResult(false, "Bu sipariş için ödeme denemesi yapılamaz.");
 
+            var nowFail = DateTime.UtcNow;
+            var prevFailStatus = unpaid.Status;
             var serverAmount = CurrencyHelper.CalculateAmount(unpaid.Quantity, unpaid.UnitPriceSnapshot, unpaid.BaseDiscountSnapshot);
             _db.Payments.Add(new Payment
             {
                 CampaignOrderId = unpaid.Id,
                 Amount = serverAmount,
                 Status = PaymentStatus.Failed,
-                SimulationReference = $"PAY-FAIL-{Guid.NewGuid():N}"[..20],
-                FailureReason = "Ödeme işlemi onaylanamadı.",
-                AttemptedAtUtc = DateTime.UtcNow
+                SimulationReference = $"PAY-CANCEL-{Guid.NewGuid():N}"[..20],
+                FailureReason = "Ödeme kullanıcı tarafından iptal edildi.",
+                AttemptedAtUtc = nowFail
             });
+
+            unpaid.Status = OrderStatus.Cancelled;
+            unpaid.CancelledAtUtc = nowFail;
+            unpaid.CancellationReason = "Ödeme kullanıcı tarafından iptal edildi.";
+            unpaid.UpdatedAtUtc = nowFail;
+
+            _db.OrderStatusHistories.Add(new OrderStatusHistory
+            {
+                CampaignOrderId = unpaid.Id,
+                PreviousStatus = prevFailStatus,
+                NewStatus = OrderStatus.Cancelled,
+                ChangedByUserId = "buyer",
+                ActorRole = "Buyer",
+                Note = "Ödeme kullanıcı tarafından iptal edildi.",
+                CreatedAtUtc = nowFail
+            });
+
+            // Remove matching cart item if present (both paid and cancelled payments clear the cart)
+            var failCartItem = await _db.CartItems.FirstOrDefaultAsync(ci => ci.BusinessProfileId == businessProfileId && ci.CampaignId == unpaid.CampaignId, ct);
+            if (failCartItem is not null)
+                _db.CartItems.Remove(failCartItem);
+
             await _db.SaveChangesAsync(ct);
-            return new OperationResult(false, "Ödeme işlemi tamamlanamadı. Siparişiniz ödenmemiş durumda bekliyor; tekrar deneyebilirsiniz.");
+            return new OperationResult(false, "Ödeme iptal edildi ve sipariş kapatıldı. Kampanya hâlâ aktifse yeni bir sipariş oluşturabilirsiniz.");
         }
 
         // Transaction-safe successful payment confirmation with concurrency retries
@@ -462,11 +486,12 @@ public class OrderPaymentService
                                     || o.Status == OrderStatus.Disputed))
                     .SumAsync(o => (int?)o.Quantity, ct) ?? 0;
 
-                // Real-time dynamic discount calculation based on current authoritative paid volume (never retro-mutates older orders)
-                var appliedDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, authoritativePaidVolume, campaign.DiscountTiers);
+                // Real-time dynamic discount calculation including this order's quantity so reaching a tier grants that tier immediately
+                var projectedPaidVolume = authoritativePaidVolume + order.Quantity;
+                var appliedDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, projectedPaidVolume, campaign.DiscountTiers);
                 var amount = CurrencyHelper.CalculateAmount(order.Quantity, campaign.CampaignUnitPrice, appliedDiscount);
 
-                campaign.TotalPaidQuantity = authoritativePaidVolume + order.Quantity;
+                campaign.TotalPaidQuantity = projectedPaidVolume;
                 campaign.UpdatedAtUtc = now;
 
                 var prevStatus = order.Status;

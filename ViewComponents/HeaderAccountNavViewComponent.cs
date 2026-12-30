@@ -1,4 +1,5 @@
 using BatchBuy.Data;
+using BatchBuy.Enums;
 using BatchBuy.Helpers;
 using BatchBuy.Models;
 using BatchBuy.Services;
@@ -8,7 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BatchBuy.ViewComponents;
 
-public record HeaderAccountNavModel(bool IsAuthenticated, bool IsAdmin, int UnreadCount, string? AvatarUrl);
+public record HeaderAccountNavModel(
+    bool IsAuthenticated,
+    bool IsAdmin,
+    bool IsSeller,
+    int SellerPendingOrdersCount,
+    int UnreadCount,
+    string? AvatarUrl);
 
 public class HeaderAccountNavViewComponent : ViewComponent
 {
@@ -30,16 +37,25 @@ public class HeaderAccountNavViewComponent : ViewComponent
     {
         if (User.Identity?.IsAuthenticated != true)
         {
-            return View(new HeaderAccountNavModel(false, false, 0, null));
+            return View(new HeaderAccountNavModel(false, false, false, 0, 0, null));
         }
 
         var uid = _userManager.GetUserId(HttpContext.User);
         if (string.IsNullOrEmpty(uid))
         {
-            return View(new HeaderAccountNavModel(false, false, 0, null));
+            return View(new HeaderAccountNavModel(false, false, false, 0, 0, null));
         }
 
         var unreadCount = await _notificationService.GetUnreadCountAsync(uid);
+        var isSeller = HttpContext.User.IsInRole("Seller");
+        int sellerPendingOrdersCount = 0;
+        if (isSeller)
+        {
+            sellerPendingOrdersCount = await _db.CampaignOrders
+                .AsNoTracking()
+                .CountAsync(o => o.Campaign.SellerBusinessProfile.UserId == uid && o.Status == OrderStatus.Paid);
+        }
+
         var photoName = await _db.Users
             .AsNoTracking()
             .Where(u => u.Id == uid)
@@ -49,6 +65,6 @@ public class HeaderAccountNavViewComponent : ViewComponent
         var avatarUrl = ImageHelper.GetProfilePhotoUrl(photoName);
         var isAdmin = HttpContext.User.IsInRole("Admin");
 
-        return View(new HeaderAccountNavModel(true, isAdmin, unreadCount, avatarUrl));
+        return View(new HeaderAccountNavModel(true, isAdmin, isSeller, sellerPendingOrdersCount, unreadCount, avatarUrl));
     }
 }

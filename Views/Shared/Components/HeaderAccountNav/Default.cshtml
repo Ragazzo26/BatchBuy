@@ -9,6 +9,17 @@
             <span class="badge rounded-pill bg-warning text-dark ms-1">@Model.UnreadCount</span>
         }
     </a>
+    @if (Model.IsSeller)
+    {
+        <span class="sp-topbar-sep"></span>
+        <a asp-controller="Seller" asp-action="Orders" class="fw-semibold position-relative">
+            <i class="bi bi-truck me-1" aria-hidden="true"></i>Sipariş Yönetimi
+            @if (Model.SellerPendingOrdersCount > 0)
+            {
+                <span class="badge rounded-pill bg-warning text-dark ms-1">@Model.SellerPendingOrdersCount</span>
+            }
+        </a>
+    }
     @if (Model.IsAdmin)
     {
         <span class="sp-topbar-sep"></span>
