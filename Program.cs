@@ -107,6 +107,8 @@ builder.Services.AddControllersWithViews(options =>
 });
 
 // Domain services
+builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddScoped<PasswordService>();
 builder.Services.AddScoped<DiscountService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<AuditLogService>();
@@ -115,6 +117,7 @@ builder.Services.AddScoped<CampaignLifecycleService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<OrderPaymentService>();
 builder.Services.AddScoped<DisputeRefundService>();
+builder.Services.AddScoped<StoreService>();
 
 // Background campaign scheduler
 builder.Services.AddHostedService<CampaignSchedulerHostedService>();

@@ -1,0 +1,35 @@
+@model BatchBuy.ViewComponents.HeaderAccountNavModel
+
+@if (Model.IsAuthenticated)
+{
+    <a asp-controller="Notification" asp-action="Index" class="position-relative">
+        <i class="bi bi-bell me-1" aria-hidden="true"></i>Bildirimler
+        @if (Model.UnreadCount > 0)
+        {
+            <span class="badge rounded-pill bg-warning text-dark ms-1">@Model.UnreadCount</span>
+        }
+    </a>
+    @if (Model.IsAdmin)
+    {
+        <span class="sp-topbar-sep"></span>
+        <a asp-controller="Admin" asp-action="Index" class="fw-semibold">Yönetici</a>
+    }
+    <span class="sp-topbar-sep"></span>
+    <a asp-controller="Business" asp-action="Profile" class="fw-semibold d-inline-flex align-items-center">
+        @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+        {
+            <img src="@Model.AvatarUrl" alt="" width="20" height="20" class="rounded-circle me-1" style="object-fit:cover;" />
+        }
+        else
+        {
+            <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
+        }
+        Profilim
+    </a>
+}
+else
+{
+    <a asp-controller="Account" asp-action="Register" class="fw-semibold">Kayıt Ol</a>
+    <span class="sp-topbar-sep"></span>
+    <a asp-controller="Account" asp-action="Login" class="fw-semibold">Giriş Yap</a>
+}

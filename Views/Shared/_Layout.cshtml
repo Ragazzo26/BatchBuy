@@ -1,10 +1,4 @@
-﻿@using BatchBuy.Data
-@using BatchBuy.Services
-@using Microsoft.EntityFrameworkCore
-@inject UserManager<ApplicationUser> UserManager
-@inject NotificationService NotificationService
-@inject ApplicationDbContext DbContext
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
@@ -20,34 +14,6 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    @{
-        int unreadCount = 0;
-        int cartCount = 0;
-        string? currentAvatarUrl = null;
-        var adminContactEmail = await (from ur in DbContext.UserRoles.AsNoTracking()
-                                       join r in DbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
-                                       join u in DbContext.Users.AsNoTracking() on ur.UserId equals u.Id
-                                       where r.Name == "Admin" && u.Email != null
-                                       orderby u.CreatedAtUtc
-                                       select u.Email).FirstOrDefaultAsync() ?? "gavin.ragazzo@gmail.com";
-        if (User.Identity?.IsAuthenticated == true)
-        {
-            var uid = UserManager.GetUserId(User);
-            if (!string.IsNullOrEmpty(uid))
-            {
-                unreadCount = await NotificationService.GetUnreadCountAsync(uid);
-                cartCount = await DbContext.CartItems
-                    .AsNoTracking()
-                    .CountAsync(ci => ci.BusinessProfile.UserId == uid);
-                var photoName = await DbContext.Users
-                    .AsNoTracking()
-                    .Where(u => u.Id == uid)
-                    .Select(u => u.ProfilePhotoFileName)
-                    .FirstOrDefaultAsync();
-                currentAvatarUrl = ImageHelper.GetProfilePhotoUrl(photoName);
-            }
-        }
-    }
     <header class="sp-header sticky-top">
         <div class="container">
             <!-- Utility bar: all public links accessible across desktop, tablet, and mobile -->
@@ -62,39 +28,7 @@
                     <a asp-controller="Home" asp-action="Corporate">Kurumsal Çözümler</a>
                 </div>
                 <div class="d-flex align-items-center flex-wrap row-gap-1">
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
-                        <a asp-controller="Notification" asp-action="Index" class="position-relative">
-                            <i class="bi bi-bell me-1" aria-hidden="true"></i>Bildirimler
-                            @if (unreadCount > 0)
-                            {
-                                <span class="badge rounded-pill bg-warning text-dark ms-1">@unreadCount</span>
-                            }
-                        </a>
-                        @if (User.IsInRole("Admin"))
-                        {
-                            <span class="sp-topbar-sep"></span>
-                            <a asp-controller="Admin" asp-action="Index" class="fw-semibold">Yönetici</a>
-                        }
-                        <span class="sp-topbar-sep"></span>
-                        <a asp-controller="Business" asp-action="Profile" class="fw-semibold d-inline-flex align-items-center">
-                            @if (!string.IsNullOrEmpty(currentAvatarUrl))
-                            {
-                                <img src="@currentAvatarUrl" alt="" width="20" height="20" class="rounded-circle me-1" style="object-fit:cover;" />
-                            }
-                            else
-                            {
-                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
-                            }
-                            Profilim
-                        </a>
-                    }
-                    else
-                    {
-                        <a asp-controller="Account" asp-action="Register" class="fw-semibold">Kayıt Ol</a>
-                        <span class="sp-topbar-sep"></span>
-                        <a asp-controller="Account" asp-action="Login" class="fw-semibold">Giriş Yap</a>
-                    }
+                    @await Component.InvokeAsync("HeaderAccountNav")
                 </div>
             </nav>
 
@@ -117,13 +51,7 @@
                         </form>
                     </div>
                     <div class="col-auto text-end">
-                        <a asp-controller="Cart" asp-action="Index" class="sp-cart-btn" aria-label="Sepetim" title="Sepetim">
-                            <i class="bi bi-cart3" aria-hidden="true"></i>
-                            @if (cartCount > 0)
-                            {
-                                <span class="sp-cart-badge">@cartCount</span>
-                            }
-                        </a>
+                        @await Component.InvokeAsync("HeaderCart")
                     </div>
                 </div>
                 <div class="sp-hot-links d-none d-md-flex justify-content-center">
@@ -177,10 +105,7 @@
                     </ul>
                 </div>
                 <div class="col-md-4">
-                    <h6>İletişim</h6>
-                    <p class="small mb-1"><a href="mailto:@adminContactEmail">@adminContactEmail</a></p>
-                    <p class="small mb-2">İstanbul, Türkiye (Europe/Istanbul)</p>
-                    <p class="small mb-0">&copy; 2026 BatchBuy</p>
+                    @await Component.InvokeAsync("FooterContact")
                 </div>
             </div>
         </div>

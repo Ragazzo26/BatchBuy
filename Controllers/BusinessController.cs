@@ -17,15 +17,18 @@ public class BusinessController : Controller
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly FileStorageService _fileStorage;
+    private readonly PasswordService _passwordService;
 
     public BusinessController(
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
-        FileStorageService fileStorage)
+        FileStorageService fileStorage,
+        PasswordService passwordService)
     {
         _db = db;
         _userManager = userManager;
         _fileStorage = fileStorage;
+        _passwordService = passwordService;
     }
 
     [HttpGet]
@@ -250,28 +253,10 @@ public class BusinessController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user is null) return Challenge();
 
-        if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword))
+        var (succeeded, errorMessage) = await _passwordService.ChangePasswordAsync(user, currentPassword, newPassword, confirmNewPassword);
+        if (!succeeded)
         {
-            TempData["ErrorMessage"] = "Mevcut şifre ve yeni şifre zorunludur.";
-            return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
-        }
-
-        if (newPassword != confirmNewPassword)
-        {
-            TempData["ErrorMessage"] = "Yeni şifre ve şifre tekrarı eşleşmiyor.";
-            return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
-        }
-
-        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        if (!result.Succeeded)
-        {
-            var err = string.Join(" ", result.Errors.Select(e => e.Code switch
-            {
-                "PasswordMismatch" => "Mevcut şifreniz hatalı.",
-                "PasswordTooShort" => "Yeni şifre yeterince uzun değil.",
-                _ => e.Description
-            }));
-            TempData["ErrorMessage"] = err;
+            TempData["ErrorMessage"] = errorMessage;
             return RedirectToAction(nameof(Profile), new { tab = "guvenlik" });
         }
 

@@ -16,17 +16,20 @@ public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly AuthenticationService _authService;
     private readonly ApplicationDbContext _db;
     private readonly FileStorageService _fileStorage;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
+        AuthenticationService authService,
         ApplicationDbContext db,
         FileStorageService fileStorage)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _authService = authService;
         _db = db;
         _fileStorage = fileStorage;
     }
@@ -47,22 +50,10 @@ public class AccountController : Controller
         if (!ModelState.IsValid)
             return View(model);
 
-        var user = await _userManager.FindByEmailAsync(model.Email.Trim());
-        if (user is not null && !user.IsActive)
+        var outcome = await _authService.SignInAsync(model);
+        if (outcome.Succeeded)
         {
-            ModelState.AddModelError(string.Empty, "Hesabınız yönetici tarafından askıya alınmıştır. Giriş yapılamaz.");
-            return View(model);
-        }
-
-        var result = await _signInManager.PasswordSignInAsync(
-            model.Email.Trim(),
-            model.Password,
-            model.RememberMe,
-            lockoutOnFailure: true);
-
-        if (result.Succeeded)
-        {
-            if (user is not null && !await _userManager.IsInRoleAsync(user, "Admin") && user.OnboardingStatus != OnboardingStatus.Completed)
+            if (outcome.RequiresOnboarding)
             {
                 return RedirectToAction(nameof(CompleteRegistration));
             }
@@ -72,13 +63,7 @@ public class AccountController : Controller
             return RedirectToAction("Index", "Home");
         }
 
-        if (result.IsLockedOut)
-        {
-            ModelState.AddModelError(string.Empty, "Çok fazla başarısız deneme nedeniyle hesabınız geçici olarak kilitlendi.");
-            return View(model);
-        }
-
-        ModelState.AddModelError(string.Empty, "E-posta veya şifre hatalı.");
+        ModelState.AddModelError(string.Empty, outcome.ErrorMessage ?? "E-posta veya şifre hatalı.");
         return View(model);
     }
 
@@ -123,38 +108,15 @@ public class AccountController : Controller
         if (!ModelState.IsValid)
             return View(viewName, model);
 
-        var email = model.Email.Trim();
-        var firstName = model.FirstName.Trim();
-        var lastName = model.LastName.Trim();
-
-        var user = new ApplicationUser
+        var outcome = await _authService.RegisterQuickAsync(model, intent);
+        if (!outcome.Succeeded)
         {
-            UserName = email,
-            Email = email,
-            FirstName = firstName,
-            LastName = lastName,
-            FullName = $"{firstName} {lastName}".Trim(),
-            PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim(),
-            RegistrationIntent = intent,
-            OnboardingStatus = OnboardingStatus.NotStarted,
-            IsActive = true,
-            EmailConfirmed = true,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        var createResult = await _userManager.CreateAsync(user, model.Password);
-        if (!createResult.Succeeded)
-        {
-            foreach (var err in createResult.Errors)
+            foreach (var err in outcome.Errors)
             {
-                ModelState.AddModelError(string.Empty, err.Description);
+                ModelState.AddModelError(string.Empty, err);
             }
             return View(viewName, model);
         }
-
-        // Enforce server-side: public registration never grants Admin or Seller immediately.
-        await _userManager.AddToRoleAsync(user, "Buyer");
-        await _signInManager.SignInAsync(user, isPersistent: false);
 
         return RedirectToAction(nameof(CompleteRegistration));
     }
@@ -481,7 +443,7 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        await _signInManager.SignOutAsync();
+        await _authService.SignOutAsync();
         return RedirectToAction("Index", "Home");
     }
 
@@ -522,13 +484,7 @@ public class AccountController : Controller
     [HttpGet]
     public async Task<IActionResult> ForgotPassword()
     {
-        var adminEmail = await (from ur in _db.UserRoles.AsNoTracking()
-                                join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
-                                join u in _db.Users.AsNoTracking() on ur.UserId equals u.Id
-                                where r.Name == "Admin" && u.Email != null
-                                orderby u.CreatedAtUtc
-                                select u.Email).FirstOrDefaultAsync() ?? "gavin.ragazzo@gmail.com";
-        ViewBag.AdminEmail = adminEmail;
+        ViewBag.AdminEmail = await _authService.GetPrimaryAdminEmailAsync();
         return View();
     }
 
