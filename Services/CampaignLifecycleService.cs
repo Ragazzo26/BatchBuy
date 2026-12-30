@@ -94,10 +94,12 @@ public class CampaignLifecycleService
                 }
             }
 
-            // 3. Booking expiry (+48h): Reserved / AwaitingPayment -> Expired
-            if (now >= campaign.BookingExpiryUtc)
+            // 3. Individual order payment expiry: each unpaid order expires 48h after its OWN creation (or when campaign ends),
+            // never based on the campaign's Day 2 boundary (so new orders placed after Hour 48 stay payable while campaign is active!)
+            foreach (var order in campaign.Orders.Where(o => o.Status == OrderStatus.Reserved || o.Status == OrderStatus.AwaitingPayment))
             {
-                foreach (var order in campaign.Orders.Where(o => o.Status == OrderStatus.Reserved || o.Status == OrderStatus.AwaitingPayment))
+                var orderDeadlineUtc = order.CreatedAtUtc.AddHours(48);
+                if (now >= orderDeadlineUtc || now >= campaign.EndTimeUtc)
                 {
                     order.Status = OrderStatus.Expired;
                     order.ExpiredAtUtc = now;
@@ -106,8 +108,8 @@ public class CampaignLifecycleService
                     {
                         UserId = order.BusinessProfile.UserId,
                         Type = NotificationType.BookingExpired,
-                        Title = "Rezervasyon Süresi Doldu",
-                        Message = $"'{campaign.Title}' kampanyasındaki #{order.Id} numaralı ödenmemiş rezervasyonunuzun süresi dolduğu için iptal edildi.",
+                        Title = "Sipariş Ödeme Süresi Doldu",
+                        Message = $"'{campaign.Title}' kampanyasındaki #{order.Id} numaralı ödenmemiş siparişinizin ödeme süresi doldu. Kampanya hâlâ aktifse yeni sipariş oluşturabilirsiniz.",
                         TargetUrl = $"/Campaign/Details/{campaign.Id}",
                         CreatedAtUtc = now
                     });

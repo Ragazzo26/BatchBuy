@@ -421,8 +421,16 @@ public class OrderPaymentService
                 if (campaign.SellerBusinessProfileId == businessProfileId || campaign.SellerBusinessProfile.UserId == order.BusinessProfile.UserId)
                     return new OperationResult(false, "Kendi ürününüzü satın alamazsınız.");
 
-                if (order.Status == OrderStatus.Reserved && now >= campaign.BookingExpiryUtc)
-                    return new OperationResult(false, "Rezervasyon süresi (48 saat) dolduğu için ödeme alınamaz.");
+                var orderDeadlineUtc = order.CreatedAtUtc.AddHours(48);
+                if (now >= orderDeadlineUtc)
+                {
+                    order.Status = OrderStatus.Expired;
+                    order.ExpiredAtUtc = now;
+                    order.UpdatedAtUtc = now;
+                    await _db.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+                    return new OperationResult(false, "Bu siparişin ödeme süresi dolmuştur. Kampanya hâlâ aktifse yeni bir sipariş oluşturabilirsiniz.");
+                }
 
                 if (!_discountService.IsValidQuantityIncrement(order.Quantity, campaign.MinPurchaseQuantity))
                     return new OperationResult(false, "Sipariş adedi minimum alım katlarına uygun değil.");
@@ -440,11 +448,24 @@ public class OrderPaymentService
                 if (order.Payments.Any(p => p.Status is PaymentStatus.PaidAndHeld or PaymentStatus.ReleasePending or PaymentStatus.ReleasedToSeller))
                     return new OperationResult(false, "Bu sipariş için zaten onaylanmış bir ödeme bulunmaktadır.");
 
-                // Real-time dynamic discount calculation based on current live paid volume (never retro-mutates older orders)
-                var appliedDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, campaign.TotalPaidQuantity, campaign.DiscountTiers);
+                // Authoritative single source of truth: sum qualifying paid order quantities directly from DB for this exact CampaignId
+                var authoritativePaidVolume = await _db.CampaignOrders
+                    .Where(o => o.CampaignId == campaign.Id
+                                && o.Id != order.Id
+                                && (o.Status == OrderStatus.Paid
+                                    || o.Status == OrderStatus.Processing
+                                    || o.Status == OrderStatus.Packed
+                                    || o.Status == OrderStatus.Shipped
+                                    || o.Status == OrderStatus.Delivered
+                                    || o.Status == OrderStatus.Completed
+                                    || o.Status == OrderStatus.Disputed))
+                    .SumAsync(o => (int?)o.Quantity, ct) ?? 0;
+
+                // Real-time dynamic discount calculation based on current authoritative paid volume (never retro-mutates older orders)
+                var appliedDiscount = _discountService.DetermineFinalDiscount(campaign.BaseDiscount, authoritativePaidVolume, campaign.DiscountTiers);
                 var amount = CurrencyHelper.CalculateAmount(order.Quantity, campaign.CampaignUnitPrice, appliedDiscount);
 
-                campaign.TotalPaidQuantity += order.Quantity;
+                campaign.TotalPaidQuantity = authoritativePaidVolume + order.Quantity;
                 campaign.UpdatedAtUtc = now;
 
                 var prevStatus = order.Status;

@@ -178,4 +178,24 @@ public class DomainRulesTests
         Assert.Equal(6m, _discountService.GetCurrentActiveDiscount(atSecond));
         Assert.Equal(10m, _discountService.GetCurrentActiveDiscount(atHighest));
     }
+
+    [Fact]
+    public void DynamicDiscount_SingleLargePurchase_JumpsAcrossMultipleTiersForNextBuyer()
+    {
+        var tiers = new List<CampaignDiscountTier>
+        {
+            new() { RequiredVolume = 20, DiscountPercentage = 8m },
+            new() { RequiredVolume = 50, DiscountPercentage = 12m },
+            new() { RequiredVolume = 80, DiscountPercentage = 15m },
+            new() { RequiredVolume = 100, DiscountPercentage = 16m }
+        };
+
+        // First order of 80 sees 0 paid volume -> locks in 5%
+        var campaignBefore = new Campaign { BaseDiscount = 5m, TotalPaidQuantity = 0, DiscountTiers = tiers };
+        Assert.Equal(5m, _discountService.GetCurrentActiveDiscount(campaignBefore));
+
+        // After first order of 80 is paid -> next buyer immediately gets 15%
+        var campaignAfter = new Campaign { BaseDiscount = 5m, TotalPaidQuantity = 80, DiscountTiers = tiers };
+        Assert.Equal(15m, _discountService.GetCurrentActiveDiscount(campaignAfter));
+    }
 }

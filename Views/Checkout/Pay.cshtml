@@ -72,6 +72,18 @@
                     </div>
                 }
             }
+            else if (Model.Status == OrderStatus.Expired)
+            {
+                <div class="alert alert-warning small mb-0">
+                    <div class="mb-2">
+                        <i class="bi bi-clock-history me-1" aria-hidden="true"></i>
+                        Bu siparişin ödeme süresi dolmuştur. Kampanya hâlâ aktifse yeni bir sipariş oluşturabilirsiniz.
+                    </div>
+                    <a asp-controller="Campaign" asp-action="Details" asp-route-id="@Model.CampaignId" class="btn btn-sm btn-bb">
+                        Kampanyaya Dön
+                    </a>
+                </div>
+            }
             else
             {
                 <div class="alert alert-info small mb-0">Bu sipariş şu anda <strong>@Model.Status.ToTurkishLabel()</strong> durumundadır.</div>
