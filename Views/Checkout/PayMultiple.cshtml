@@ -1,0 +1,115 @@
+@model List<CampaignOrder>
+@{
+    ViewData["Title"] = "Toplu Ödeme";
+    var discounts = ViewBag.ActiveDiscounts as Dictionary<int, decimal> ?? new Dictionary<int, decimal>();
+    bool testPaymentsAllowed = ViewBag.TestPaymentsAllowed == true;
+    var payableOrders = Model.Where(o => o.Status is OrderStatus.Reserved or OrderStatus.AwaitingPayment).ToList();
+    decimal grandTotal = 0m;
+    foreach (var o in payableOrders)
+    {
+        var d = discounts.TryGetValue(o.Id, out var val) ? val : o.Campaign.BaseDiscount;
+        grandTotal += CurrencyHelper.CalculateAmount(o.Quantity, o.Campaign.CampaignUnitPrice, d);
+    }
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="bb-card p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <h3 class="fw-bold mb-0">Toplu Ödeme Özeti</h3>
+                    <p class="small text-muted mb-0">@payableOrders.Count kampanya siparişi seçildi • Her kampanya kendi siparişi ve faturasıyla ayrı işlenir.</p>
+                </div>
+                <a asp-controller="Cart" asp-action="Index" class="btn btn-sm btn-outline-secondary">Sepete Dön</a>
+            </div>
+
+            <div class="table-responsive mb-3">
+                <table class="table align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Kampanya / Tedarikçi</th>
+                            <th class="text-end">Miktar</th>
+                            <th class="text-end">Birim Fiyat</th>
+                            <th class="text-end">İndirim</th>
+                            <th class="text-end">Ara Toplam</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var o in Model)
+                        {
+                            var d = discounts.TryGetValue(o.Id, out var val) ? val : o.Campaign.BaseDiscount;
+                            var subtotal = CurrencyHelper.CalculateAmount(o.Quantity, o.Campaign.CampaignUnitPrice, d);
+                            var img = ImageHelper.GetPrimaryProductImageUrl(o.Campaign.Product);
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img src="@(img ?? ImageHelper.GetCategoryImageUrl(null))" alt="@o.Campaign.Product.Name" width="48" height="48" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
+                                        <div>
+                                            <div class="fw-semibold">Sipariş #@o.Id • @o.Campaign.Title</div>
+                                            <div class="text-muted">@o.Campaign.SellerBusinessProfile.CompanyName</div>
+                                            <div class="text-muted" style="font-size:0.74rem;">@o.DeliveryAddressSnapshot</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-end fw-medium">@o.Quantity @o.Campaign.MeasurementUnit.Symbol</td>
+                                <td class="text-end">@CurrencyHelper.FormatTry(o.Campaign.CampaignUnitPrice)</td>
+                                <td class="text-end text-success fw-semibold">%@d.ToString("N2")</td>
+                                <td class="text-end fw-bold">@CurrencyHelper.FormatTry(subtotal)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <td colspan="4" class="fw-bold text-end">Toplam Ödenecek Tutar</td>
+                            <td class="fw-bold text-end text-bb-orange fs-5">@CurrencyHelper.FormatTry(grandTotal)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            @if (payableOrders.Any())
+            {
+                @if (testPaymentsAllowed)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <form asp-action="SimulateMultiple" method="post" class="flex-fill">
+                            @Html.AntiForgeryToken()
+                            @foreach (var o in payableOrders)
+                            {
+                                <input type="hidden" name="orderIds" value="@o.Id" />
+                            }
+                            <input type="hidden" name="succeed" value="true" />
+                            <button type="submit" class="btn btn-bb w-100 py-2">
+                                <i class="bi bi-check-circle me-2"></i>Tümünü Onayla ve Öde (@CurrencyHelper.FormatTry(grandTotal))
+                            </button>
+                        </form>
+                        <form asp-action="SimulateMultiple" method="post" class="flex-fill">
+                            @Html.AntiForgeryToken()
+                            @foreach (var o in payableOrders)
+                            {
+                                <input type="hidden" name="orderIds" value="@o.Id" />
+                            }
+                            <input type="hidden" name="succeed" value="false" />
+                            <button type="submit" class="btn btn-outline-secondary w-100 py-2">
+                                <i class="bi bi-x-circle me-2"></i>Seçilen Ödemeleri İptal Et
+                            </button>
+                        </form>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0">
+                        <i class="bi bi-info-circle me-1"></i>Her sipariş bağımsız işlenir; bir kampanyada hata oluşsa bile başarıyla onaylanan siparişler geçerliliğini korur.
+                    </p>
+                }
+                else
+                {
+                    <div class="alert alert-warning small mb-0">
+                        <i class="bi bi-shield-exclamation me-1"></i>Ödeme yöntemi şu anda kullanılamıyor. Canlı ödeme sağlayıcısı yapılandırılana kadar tahsilat işlemi yapılamaz.
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="alert alert-info small mb-0">Seçilen siparişlerde ödeme bekleyen kalem bulunmuyor.</div>
+            }
+        </div>
+    </div>
+</div>

@@ -47,6 +47,7 @@ public class CartController : Controller
             .Include(ci => ci.Campaign).ThenInclude(c => c.Product).ThenInclude(p => p.Images)
             .Include(ci => ci.Campaign).ThenInclude(c => c.MeasurementUnit)
             .Include(ci => ci.Campaign).ThenInclude(c => c.SellerBusinessProfile)
+            .Include(ci => ci.Campaign).ThenInclude(c => c.DiscountTiers)
             .Include(ci => ci.DeliveryAddress)
             .Where(ci => ci.BusinessProfileId == biz.Id)
             .OrderByDescending(ci => ci.CreatedAtUtc)
@@ -91,15 +92,15 @@ public class CartController : Controller
             return RedirectToAction("Details", "Campaign", new { id = campaignId });
         }
 
+        // Only block if there is an unpaid pending reservation/order; repeat purchases after paid orders are allowed
         var existingOrder = await _db.CampaignOrders.AnyAsync(o =>
             o.CampaignId == campaignId &&
             o.BusinessProfileId == biz.Id &&
-            o.Status != OrderStatus.Cancelled &&
-            o.Status != OrderStatus.Expired);
+            (o.Status == OrderStatus.Reserved || o.Status == OrderStatus.AwaitingPayment));
 
         if (existingOrder)
         {
-            TempData["ErrorMessage"] = "Bu kampanyada zaten aktif bir rezervasyonunuz veya siparişiniz var. Ödemeyi Alıcı Paneli üzerinden tamamlayın.";
+            TempData["ErrorMessage"] = "Bu kampanyada zaten bekleyen bir rezervasyonunuz bulunuyor. Ödemeyi Alıcı Paneli üzerinden tamamlayın.";
             return RedirectToAction("Index", "Buyer");
         }
 
@@ -185,6 +186,67 @@ public class CartController : Controller
             TempData["SuccessMessage"] = "Ürün sepetten çıkarıldı.";
         }
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckoutSelected(int[] selectedIds)
+    {
+        var biz = await GetCurrentBusinessAsync();
+        if (biz is null) return Challenge();
+
+        if (selectedIds is null || selectedIds.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Ödeme yapmak için en az bir kampanya seçiniz.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var distinctIds = selectedIds.Distinct().ToList();
+        var items = await _db.CartItems
+            .Include(ci => ci.Campaign)
+            .Where(ci => ci.BusinessProfileId == biz.Id && distinctIds.Contains(ci.Id))
+            .ToListAsync();
+
+        if (items.Count == 0)
+        {
+            TempData["ErrorMessage"] = "Seçilen kampanyalar sepetinizde bulunamadı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var createdOrderIds = new List<int>();
+        var errors = new List<string>();
+
+        foreach (var item in items)
+        {
+            var result = await _orderPaymentService.CreateImmediateOrderForPaymentAsync(
+                item.CampaignId, biz.Id, item.DeliveryAddressId, item.Quantity);
+            if (result.Success && result.EntityId.HasValue)
+            {
+                createdOrderIds.Add(result.EntityId.Value);
+            }
+            else
+            {
+                errors.Add($"{item.Campaign.Title}: {result.Message}");
+            }
+        }
+
+        if (createdOrderIds.Count == 0)
+        {
+            TempData["ErrorMessage"] = string.Join(" ", errors);
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (errors.Count > 0)
+        {
+            TempData["ErrorMessage"] = "Bazı kampanyalar eklenemedi: " + string.Join(" | ", errors);
+        }
+
+        if (createdOrderIds.Count == 1)
+        {
+            return RedirectToAction("Pay", "Checkout", new { orderId = createdOrderIds[0] });
+        }
+
+        return RedirectToAction("PayMultiple", "Checkout", new { orderIds = string.Join(",", createdOrderIds) });
     }
 
     [HttpPost]
