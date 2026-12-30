@@ -17,7 +17,7 @@ public class SellerController : Controller
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ProductService _productService;
-    private readonly OrderPaymentService _orderPaymentService;
+    private readonly OrderLifecycleService _orderLifecycleService;
     private readonly DiscountService _discountService;
     private readonly DisputeRefundService _disputeRefundService;
     private readonly CampaignLifecycleService _lifecycleService;
@@ -26,7 +26,7 @@ public class SellerController : Controller
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
         ProductService productService,
-        OrderPaymentService orderPaymentService,
+        OrderLifecycleService orderLifecycleService,
         DiscountService discountService,
         DisputeRefundService disputeRefundService,
         CampaignLifecycleService lifecycleService)
@@ -34,7 +34,7 @@ public class SellerController : Controller
         _db = db;
         _userManager = userManager;
         _productService = productService;
-        _orderPaymentService = orderPaymentService;
+        _orderLifecycleService = orderLifecycleService;
         _discountService = discountService;
         _disputeRefundService = disputeRefundService;
         _lifecycleService = lifecycleService;
@@ -392,7 +392,7 @@ public class SellerController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (biz is null || user is null) return Challenge();
 
-        var (found, succeeded, message) = await _orderPaymentService.MarkOrderProcessingAsync(biz.Id, user.Id, orderId);
+        var (found, succeeded, message) = await _orderLifecycleService.MarkOrderProcessingAsync(biz.Id, user.Id, orderId);
         if (!found) return NotFound();
         TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Orders));
@@ -406,7 +406,7 @@ public class SellerController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (biz is null || user is null) return Challenge();
 
-        var (found, succeeded, message) = await _orderPaymentService.MarkOrderPackedAsync(biz.Id, user.Id, orderId);
+        var (found, succeeded, message) = await _orderLifecycleService.MarkOrderPackedAsync(biz.Id, user.Id, orderId);
         if (!found) return NotFound();
         TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = message;
         return RedirectToAction(nameof(Orders));
@@ -420,7 +420,7 @@ public class SellerController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (biz is null || user is null) return Challenge();
 
-        var (found, succeeded, message) = await _orderPaymentService.ShipOrderAsync(
+        var (found, succeeded, message) = await _orderLifecycleService.ShipOrderAsync(
             biz.Id, user.Id, orderId, carrierName, trackingNumber, shippedDate, notes);
         if (!found) return NotFound();
         TempData[succeeded ? "SuccessMessage" : "ErrorMessage"] = message;

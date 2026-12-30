@@ -198,4 +198,115 @@ public class DomainRulesTests
         var campaignAfter = new Campaign { BaseDiscount = 5m, TotalPaidQuantity = 80, DiscountTiers = tiers };
         Assert.Equal(15m, _discountService.GetCurrentActiveDiscount(campaignAfter));
     }
+
+    [Theory]
+    [InlineData(OrderStatus.Paid, true)]
+    [InlineData(OrderStatus.Processing, true)]
+    [InlineData(OrderStatus.Packed, true)]
+    [InlineData(OrderStatus.Shipped, true)]
+    [InlineData(OrderStatus.Delivered, true)]
+    [InlineData(OrderStatus.Completed, true)]
+    [InlineData(OrderStatus.Disputed, true)]
+    [InlineData(OrderStatus.Reserved, false)]
+    [InlineData(OrderStatus.AwaitingPayment, false)]
+    [InlineData(OrderStatus.Expired, false)]
+    [InlineData(OrderStatus.Cancelled, false)]
+    public void CampaignQueryService_IsPaidOrderStatus_CountsOnlyValidPostPaymentStatuses(OrderStatus status, bool expected)
+    {
+        Assert.Equal(expected, CampaignQueryService.IsPaidOrderStatus(status));
+    }
+
+    [Fact]
+    public void CampaignQueryService_MapToCard_IsolatesCampaignVolumesAndUsesDynamicDiscount()
+    {
+        var queryService = new CampaignQueryService(null!, _discountService);
+        var now = new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc);
+        var unit = new MeasurementUnit { Name = "Kg", Symbol = "kg" };
+        var cat = new ProductCategory { Name = "Kahve", Slug = "kahve" };
+        var seller = new BusinessProfile { CompanyName = "Metro", User = new ApplicationUser { IsActive = true } };
+        var product = new Product { Name = "Kahve Çekirdeği", Category = cat, ReferenceUnitPrice = 100m, IsActive = true };
+
+        var campaignA = new Campaign
+        {
+            Id = 1,
+            Title = "Kampanya A",
+            Product = product,
+            SellerBusinessProfile = seller,
+            MeasurementUnit = unit,
+            CampaignUnitPrice = 100m,
+            AvailableStock = 100,
+            MinPurchaseQuantity = 10,
+            BaseDiscount = 5m,
+            StartTimeUtc = now.AddHours(-2),
+            DurationDays = 4,
+            Status = CampaignStatus.Active,
+            DiscountTiers = new List<CampaignDiscountTier>
+            {
+                new() { RequiredVolume = 20, DiscountPercentage = 10m },
+                new() { RequiredVolume = 50, DiscountPercentage = 15m }
+            },
+            Orders = new List<CampaignOrder>
+            {
+                new() { BusinessProfileId = 1, Quantity = 30, Status = OrderStatus.Packed },
+                new() { BusinessProfileId = 2, Quantity = 40, Status = OrderStatus.Reserved },
+                new() { BusinessProfileId = 3, Quantity = 50, Status = OrderStatus.Expired },
+                new() { BusinessProfileId = 4, Quantity = 50, Status = OrderStatus.Cancelled }
+            }
+        };
+
+        var campaignB = new Campaign
+        {
+            Id = 2,
+            Title = "Kampanya B",
+            Product = product,
+            SellerBusinessProfile = seller,
+            MeasurementUnit = unit,
+            CampaignUnitPrice = 100m,
+            AvailableStock = 50,
+            MinPurchaseQuantity = 10,
+            BaseDiscount = 3m,
+            StartTimeUtc = now.AddHours(-2),
+            DurationDays = 4,
+            Status = CampaignStatus.Active,
+            DiscountTiers = new List<CampaignDiscountTier>
+            {
+                new() { RequiredVolume = 25, DiscountPercentage = 12m }
+            },
+            Orders = new List<CampaignOrder>
+            {
+                new() { BusinessProfileId = 5, Quantity = 60, Status = OrderStatus.Paid }
+            }
+        };
+
+        var cardA = queryService.MapToCard(campaignA, now);
+        var cardB = queryService.MapToCard(campaignB, now);
+
+        // Campaign A counts ONLY the 30 Packed units -> 10% dynamic discount, 70 remaining, 1 buyer
+        Assert.Equal(30, cardA.PaidVolume);
+        Assert.Equal(10m, cardA.BaseDiscount);
+        Assert.Equal(90m, cardA.BaseDiscountPrice);
+        Assert.Equal(70, cardA.StockRemaining);
+        Assert.Equal(1, cardA.PaidBuyerCount);
+
+        // Campaign B is completely independent -> 60 Paid units -> 12% dynamic discount, stock floored at 0
+        Assert.Equal(60, cardB.PaidVolume);
+        Assert.Equal(12m, cardB.BaseDiscount);
+        Assert.Equal(88m, cardB.BaseDiscountPrice);
+        Assert.Equal(0, cardB.StockRemaining);
+        Assert.Equal(1, cardB.PaidBuyerCount);
+    }
+
+    [Fact]
+    public void PasswordService_FormatIdentityErrors_LocalizesTurkishMessages()
+    {
+        var errors = new[]
+        {
+            new Microsoft.AspNetCore.Identity.IdentityError { Code = "PasswordMismatch", Description = "Incorrect password." },
+            new Microsoft.AspNetCore.Identity.IdentityError { Code = "PasswordTooShort", Description = "Too short." }
+        };
+
+        var formatted = PasswordService.FormatIdentityErrors(errors);
+        Assert.Contains("Mevcut şifreniz hatalı.", formatted);
+        Assert.Contains("Yeni şifre yeterince uzun değil.", formatted);
+    }
 }

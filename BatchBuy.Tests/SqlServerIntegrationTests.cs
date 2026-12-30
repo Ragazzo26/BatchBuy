@@ -487,4 +487,304 @@ public class SqlServerIntegrationTests
         Assert.Equal(PaymentStatus.ReleasedToSeller, refreshedOrder.Payments.Single().Status);
         Assert.Equal(1900m, refreshedOrder.Payments.Single().ReleasedAmount);
     }
+
+    [Fact]
+    public async Task OrderLifecycleService_ValidatesOwnershipAndTransitions_OnSqlServer()
+    {
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var sellerUser = new ApplicationUser
+        {
+            Id = $"lc-seller-{suffix}",
+            UserName = $"lcs_{suffix}@batchbuy.test",
+            NormalizedUserName = $"LCS_{suffix}@BATCHBUY.TEST",
+            Email = $"lcs_{suffix}@batchbuy.test",
+            NormalizedEmail = $"LCS_{suffix}@BATCHBUY.TEST",
+            FullName = "Lifecycle Seller",
+            IsActive = true
+        };
+        var buyerUser = new ApplicationUser
+        {
+            Id = $"lc-buyer-{suffix}",
+            UserName = $"lcb_{suffix}@batchbuy.test",
+            NormalizedUserName = $"LCB_{suffix}@BATCHBUY.TEST",
+            Email = $"lcb_{suffix}@batchbuy.test",
+            NormalizedEmail = $"LCB_{suffix}@BATCHBUY.TEST",
+            FullName = "Lifecycle Buyer",
+            IsActive = true
+        };
+        db.Users.AddRange(sellerUser, buyerUser);
+
+        var sellerBiz = new BusinessProfile
+        {
+            UserId = sellerUser.Id,
+            CompanyName = $"LC Seller Biz {suffix}",
+            BusinessType = "Toptancı",
+            ContactPersonName = sellerUser.FullName,
+            BusinessEmail = sellerUser.Email,
+            BusinessPhone = "02120001122",
+            MainAddress = "Test Mah.",
+            VerificationStatus = VerificationStatus.Approved
+        };
+        var buyerBiz = new BusinessProfile
+        {
+            UserId = buyerUser.Id,
+            CompanyName = $"LC Buyer Biz {suffix}",
+            BusinessType = "Kafe",
+            ContactPersonName = buyerUser.FullName,
+            BusinessEmail = buyerUser.Email,
+            BusinessPhone = "05550001122",
+            MainAddress = "Buyer Mah.",
+            VerificationStatus = VerificationStatus.Approved
+        };
+        db.BusinessProfiles.AddRange(sellerBiz, buyerBiz);
+        await db.SaveChangesAsync();
+
+        var addr = new BusinessAddress
+        {
+            BusinessProfileId = buyerBiz.Id,
+            Title = "Merkez",
+            City = "İstanbul",
+            District = "Beşiktaş",
+            StreetLine = "Barbaros Blv.",
+            PostalCode = "34353",
+            NormalizedKey = CurrencyHelper.NormalizeAddressKey("İstanbul", "Beşiktaş", "Barbaros Blv.", "34353"),
+            IsDefault = true,
+            IsActive = true
+        };
+        db.BusinessAddresses.Add(addr);
+
+        var cat = await db.ProductCategories.FirstAsync();
+        var unit = await db.MeasurementUnits.FirstAsync();
+        var product = new Product
+        {
+            SellerBusinessProfileId = sellerBiz.Id,
+            CategoryId = cat.Id,
+            MeasurementUnitId = unit.Id,
+            Name = $"LC Product {suffix}",
+            Description = "Lifecycle test product",
+            ReferenceUnitPrice = 100m,
+            IsActive = true
+        };
+        db.Products.Add(product);
+        await db.SaveChangesAsync();
+
+        var campaign = new Campaign
+        {
+            SellerBusinessProfileId = sellerBiz.Id,
+            ProductId = product.Id,
+            MeasurementUnitId = unit.Id,
+            Title = $"LC Campaign {suffix}",
+            Description = "Lifecycle test campaign",
+            CampaignUnitPrice = 100m,
+            AvailableStock = 100,
+            MinPurchaseQuantity = 10,
+            BaseDiscount = 5m,
+            StartTimeUtc = DateTime.UtcNow.AddHours(-1),
+            DurationDays = 4,
+            Status = CampaignStatus.Active
+        };
+        db.Campaigns.Add(campaign);
+        await db.SaveChangesAsync();
+
+        var order = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = buyerBiz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Merkez: Barbaros Blv.",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 10,
+            UnitPriceSnapshot = 100m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 950m,
+            InitialAmountPaid = 950m,
+            Status = OrderStatus.Paid,
+            PaidAtUtc = DateTime.UtcNow
+        };
+        db.CampaignOrders.Add(order);
+        await db.SaveChangesAsync();
+
+        var lifecycleService = new BatchBuy.Services.OrderLifecycleService(db);
+
+        // Unauthorized seller (buyerBiz pretending to be seller) must fail
+        var unauth = await lifecycleService.MarkOrderProcessingAsync(buyerBiz.Id, buyerUser.Id, order.Id);
+        Assert.False(unauth.Found);
+        Assert.False(unauth.Succeeded);
+
+        // Invalid jump Paid -> Shipped must be rejected
+        var invalidJump = await lifecycleService.ShipOrderAsync(sellerBiz.Id, sellerUser.Id, order.Id, null, null, null, null);
+        Assert.True(invalidJump.Found);
+        Assert.False(invalidJump.Succeeded);
+
+        // Valid Paid -> Processing -> Shipped succeeds and records history
+        var proc = await lifecycleService.MarkOrderProcessingAsync(sellerBiz.Id, sellerUser.Id, order.Id);
+        Assert.True(proc.Found && proc.Succeeded);
+
+        var ship = await lifecycleService.ShipOrderAsync(sellerBiz.Id, sellerUser.Id, order.Id, "İç Teslimat", $"BB-{order.Id:D6}", null, "Yola çıktı");
+        Assert.True(ship.Found && ship.Succeeded);
+
+        var history = await db.OrderStatusHistories.AsNoTracking()
+            .Where(h => h.CampaignOrderId == order.Id)
+            .OrderBy(h => h.CreatedAtUtc)
+            .ToListAsync();
+        Assert.Equal(2, history.Count);
+        Assert.Equal(OrderStatus.Processing, history[0].NewStatus);
+        Assert.Equal(OrderStatus.Shipped, history[1].NewStatus);
+    }
+
+    [Fact]
+    public async Task HistoricalInvoice_PreservesOriginalDiscount_AndExpiredOrderLeavesCampaignActive()
+    {
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var user = new ApplicationUser
+        {
+            Id = $"inv-user-{suffix}",
+            UserName = $"inv_{suffix}@batchbuy.test",
+            NormalizedUserName = $"INV_{suffix}@BATCHBUY.TEST",
+            Email = $"inv_{suffix}@batchbuy.test",
+            NormalizedEmail = $"INV_{suffix}@BATCHBUY.TEST",
+            FullName = "Invoice Test User",
+            IsActive = true
+        };
+        db.Users.Add(user);
+
+        var biz = new BusinessProfile
+        {
+            UserId = user.Id,
+            CompanyName = $"Inv Biz {suffix}",
+            BusinessType = "Kafe",
+            ContactPersonName = user.FullName,
+            BusinessEmail = user.Email,
+            BusinessPhone = "05559998877",
+            MainAddress = "Test Mah.",
+            VerificationStatus = VerificationStatus.Approved
+        };
+        db.BusinessProfiles.Add(biz);
+        await db.SaveChangesAsync();
+
+        var addr = new BusinessAddress
+        {
+            BusinessProfileId = biz.Id,
+            Title = "Depo",
+            City = "İstanbul",
+            District = "Şişli",
+            StreetLine = "Halaskargazi Cad.",
+            PostalCode = "34360",
+            NormalizedKey = CurrencyHelper.NormalizeAddressKey("İstanbul", "Şişli", "Halaskargazi Cad.", "34360"),
+            IsDefault = true,
+            IsActive = true
+        };
+        db.BusinessAddresses.Add(addr);
+
+        var cat = await db.ProductCategories.FirstAsync();
+        var unit = await db.MeasurementUnits.FirstAsync();
+        var product = new Product
+        {
+            SellerBusinessProfileId = biz.Id,
+            CategoryId = cat.Id,
+            MeasurementUnitId = unit.Id,
+            Name = $"Inv Product {suffix}",
+            Description = "Invoice snapshot test",
+            ReferenceUnitPrice = 100m,
+            IsActive = true
+        };
+        db.Products.Add(product);
+        await db.SaveChangesAsync();
+
+        var campaign = new Campaign
+        {
+            SellerBusinessProfileId = biz.Id,
+            ProductId = product.Id,
+            MeasurementUnitId = unit.Id,
+            Title = $"Inv Campaign {suffix}",
+            Description = "Snapshot test",
+            CampaignUnitPrice = 100m,
+            AvailableStock = 200,
+            MinPurchaseQuantity = 10,
+            BaseDiscount = 5m,
+            StartTimeUtc = DateTime.UtcNow.AddHours(-2),
+            DurationDays = 5,
+            Status = CampaignStatus.Active,
+            DiscountTiers = new List<CampaignDiscountTier>
+            {
+                new() { RequiredVolume = 50, DiscountPercentage = 15m }
+            }
+        };
+        db.Campaigns.Add(campaign);
+        await db.SaveChangesAsync();
+
+        var order1 = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = biz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Depo",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 10,
+            UnitPriceSnapshot = 100m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 950m,
+            InitialAmountPaid = 950m,
+            Status = OrderStatus.Paid,
+            PaidAtUtc = DateTime.UtcNow
+        };
+        var expiredOrder = new CampaignOrder
+        {
+            CampaignId = campaign.Id,
+            BusinessProfileId = biz.Id,
+            DeliveryAddressId = addr.Id,
+            DeliveryAddressSnapshot = "Depo",
+            NormalizedDeliveryAddressKey = addr.NormalizedKey,
+            Quantity = 20,
+            UnitPriceSnapshot = 100m,
+            BaseDiscountSnapshot = 5m,
+            InitialAmountExpected = 1900m,
+            Status = OrderStatus.AwaitingPayment,
+            CreatedAtUtc = DateTime.UtcNow.AddHours(-49)
+        };
+        db.CampaignOrders.AddRange(order1, expiredOrder);
+        await db.SaveChangesAsync();
+
+        var invoice = new Invoice
+        {
+            InvoiceNumber = $"INV-TEST-{suffix}",
+            CampaignOrderId = order1.Id,
+            BuyerCompanyName = biz.CompanyName,
+            SellerCompanyName = biz.CompanyName,
+            CampaignTitle = campaign.Title,
+            ProductName = product.Name,
+            UnitSymbol = unit.Symbol,
+            Quantity = 10,
+            OriginalUnitPrice = 100m,
+            AppliedDiscountPercentage = 5m,
+            FinalUnitPrice = 95m,
+            Subtotal = 1000m,
+            TotalAmount = 950m,
+            PaymentStatusSnapshot = "Ödendi",
+            OrderStatusSnapshot = "Sipariş Alındı"
+        };
+        db.Invoices.Add(invoice);
+        await db.SaveChangesAsync();
+
+        // Run lifecycle: expiredOrder expires, campaign MUST remain Active
+        var discountService = new BatchBuy.Services.DiscountService();
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<BatchBuy.Services.CampaignLifecycleService>.Instance;
+        var lifecycle = new BatchBuy.Services.CampaignLifecycleService(db, discountService, logger);
+        await lifecycle.ProcessCampaignAsync(campaign.Id);
+
+        var reloadedCampaign = await db.Campaigns.AsNoTracking().FirstAsync(c => c.Id == campaign.Id);
+        var reloadedExpired = await db.CampaignOrders.AsNoTracking().FirstAsync(o => o.Id == expiredOrder.Id);
+        var reloadedInvoice = await db.Invoices.AsNoTracking().FirstAsync(i => i.Id == invoice.Id);
+
+        Assert.Equal(CampaignStatus.Active, reloadedCampaign.Status);
+        Assert.Equal(OrderStatus.Expired, reloadedExpired.Status);
+        Assert.Equal(5m, reloadedInvoice.AppliedDiscountPercentage);
+        Assert.Equal(950m, reloadedInvoice.TotalAmount);
+    }
 }

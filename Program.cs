@@ -117,10 +117,12 @@ builder.Services.AddScoped<FileStorageService>();
 builder.Services.AddScoped<CampaignLifecycleService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<OrderPaymentService>();
+builder.Services.AddScoped<OrderLifecycleService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<DisputeRefundService>();
 builder.Services.AddScoped<StoreService>();
 builder.Services.AddScoped<AdminGovernanceService>();
+builder.Services.AddScoped<DevCampaignToolsService>();
 
 // Background campaign scheduler
 builder.Services.AddHostedService<CampaignSchedulerHostedService>();

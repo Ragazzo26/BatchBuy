@@ -17,6 +17,7 @@ public class AdminController : Controller
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly AdminGovernanceService _governance;
+    private readonly DevCampaignToolsService _devTools;
     private readonly DisputeRefundService _disputeRefundService;
     private readonly IWebHostEnvironment _env;
 
@@ -24,12 +25,14 @@ public class AdminController : Controller
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
         AdminGovernanceService governance,
+        DevCampaignToolsService devTools,
         DisputeRefundService disputeRefundService,
         IWebHostEnvironment env)
     {
         _db = db;
         _userManager = userManager;
         _governance = governance;
+        _devTools = devTools;
         _disputeRefundService = disputeRefundService;
         _env = env;
     }
@@ -424,7 +427,7 @@ public class AdminController : Controller
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null) return NotFound();
 
-        var result = await _governance.DevShiftCampaignHoursAsync(campaignId, shiftHoursBack, reason, admin);
+        var result = await _devTools.ShiftCampaignHoursBackAsync(campaignId, shiftHoursBack, reason, admin);
         if (!result.Found) return NotFound();
 
         TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Message;

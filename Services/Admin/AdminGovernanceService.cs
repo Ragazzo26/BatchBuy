@@ -19,18 +19,15 @@ public class AdminGovernanceService
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly AuditLogService _audit;
-    private readonly CampaignLifecycleService _lifecycleService;
 
     public AdminGovernanceService(
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
-        AuditLogService audit,
-        CampaignLifecycleService lifecycleService)
+        AuditLogService audit)
     {
         _db = db;
         _userManager = userManager;
         _audit = audit;
-        _lifecycleService = lifecycleService;
     }
 
     public async Task<AdminActionResult> ReviewVerificationAsync(
@@ -272,24 +269,6 @@ public class AdminGovernanceService
         return new AdminActionResult(true, true, unit.IsActive
             ? $"'{unit.Name}' birimi aktifleştirildi."
             : $"'{unit.Name}' birimi pasif duruma alındı. Mevcut ürünler korunur.");
-    }
-
-    public async Task<AdminActionResult> DevShiftCampaignHoursAsync(int campaignId, int shiftHoursBack, string reason, ApplicationUser admin)
-    {
-        if (shiftHoursBack <= 0 || shiftHoursBack > 240)
-            return new AdminActionResult(true, false, "Geçerli bir saat değeri giriniz (1–240).");
-
-        var campaign = await _db.Campaigns.FindAsync(campaignId);
-        if (campaign is null) return new AdminActionResult(false, false, null);
-
-        campaign.StartTimeUtc = campaign.StartTimeUtc.AddHours(-shiftHoursBack);
-        await _db.SaveChangesAsync();
-
-        await _lifecycleService.ProcessCampaignAsync(campaign.Id);
-        await _audit.LogAsync(admin.Id, admin.Email!, "Campaign", campaign.Id.ToString(), $"DevTimeShift:-{shiftHoursBack}h",
-            string.IsNullOrWhiteSpace(reason) ? "Geliştirme zaman kaydırma testi" : reason.Trim());
-
-        return new AdminActionResult(true, true, $"[DEV] Kampanya #{campaign.Id} başlangıç zamanı {shiftHoursBack} saat geri alındı ve yaşam döngüsü çalıştırıldı.");
     }
 
     private async Task AddNotificationIfNotDuplicateAsync(string userId, NotificationType type, string title, string message, string targetUrl)
