@@ -23,6 +23,7 @@
     @{
         int unreadCount = 0;
         int cartCount = 0;
+        int sellerPendingOrdersCount = 0;
         string? currentAvatarUrl = null;
         var adminContactEmail = await (from ur in DbContext.UserRoles.AsNoTracking()
                                        join r in DbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
@@ -39,6 +40,12 @@
                 cartCount = await DbContext.CartItems
                     .AsNoTracking()
                     .CountAsync(ci => ci.BusinessProfile.UserId == uid);
+                if (User.IsInRole("Seller"))
+                {
+                    sellerPendingOrdersCount = await DbContext.CampaignOrders
+                        .AsNoTracking()
+                        .CountAsync(o => o.Campaign.SellerBusinessProfile.UserId == uid && o.Status == OrderStatus.Paid);
+                }
                 var photoName = await DbContext.Users
                     .AsNoTracking()
                     .Where(u => u.Id == uid)
@@ -71,6 +78,17 @@
                                 <span class="badge rounded-pill bg-warning text-dark ms-1">@unreadCount</span>
                             }
                         </a>
+                        @if (User.IsInRole("Seller"))
+                        {
+                            <span class="sp-topbar-sep"></span>
+                            <a asp-controller="Seller" asp-action="Orders" class="fw-semibold position-relative">
+                                <i class="bi bi-truck me-1" aria-hidden="true"></i>Sipariş Yönetimi
+                                @if (sellerPendingOrdersCount > 0)
+                                {
+                                    <span class="badge rounded-pill bg-warning text-dark ms-1">@sellerPendingOrdersCount</span>
+                                }
+                            </a>
+                        }
                         @if (User.IsInRole("Admin"))
                         {
                             <span class="sp-topbar-sep"></span>

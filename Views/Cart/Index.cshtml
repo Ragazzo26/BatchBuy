@@ -4,10 +4,11 @@
     ViewData["Title"] = "Sepetim";
     var discountService = (DiscountService)ViewBag.DiscountService;
     var biz = ViewBag.Business as BusinessProfile;
+    bool canCheckout = biz is not null && biz.VerificationStatus == VerificationStatus.Approved;
 }
 
 <h2 class="bb-section-title mb-2">Sepetim</h2>
-<p class="small text-muted mb-3">Her kampanya kalemi bağımsız olarak kendi siparişine dönüştürülür. Ödenmemiş rezervasyonlar stok ayırmaz.</p>
+<p class="small text-muted mb-3">Birden fazla kampanya seçerek tek seferde ödeyebilirsiniz. Her kampanya kendi siparişine ve faturasına dönüştürülür.</p>
 
 @if (biz is null)
 {
@@ -28,14 +29,43 @@
 }
 else
 {
-    <div class="d-flex flex-column gap-3">
+    <!-- Separate empty form referenced by checkboxes & submit button to avoid nested forms -->
+    <form asp-action="CheckoutSelected" method="post" id="bbMultiCartForm">
+        @Html.AntiForgeryToken()
+    </form>
+
+    @if (canCheckout)
+    {
+        <div class="bb-card px-3 py-2 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="selectAllCart" />
+                <label class="form-check-label small fw-semibold" for="selectAllCart">Tümünü Seç (@Model.Count(i => i.Campaign.Status == CampaignStatus.Active))</label>
+            </div>
+        </div>
+    }
+
+    <div class="d-flex flex-column gap-3 mb-3">
         @foreach (var item in Model)
         {
             var phase = discountService.GetCampaignPhase(item.Campaign, DateTime.UtcNow);
-            var expected = CurrencyHelper.CalculateAmount(item.Quantity, item.Campaign.CampaignUnitPrice, item.Campaign.BaseDiscount);
+            var appliedDiscount = discountService.DetermineFinalDiscount(item.Campaign.BaseDiscount, item.Campaign.TotalPaidQuantity + item.Quantity, item.Campaign.DiscountTiers);
+            var expected = CurrencyHelper.CalculateAmount(item.Quantity, item.Campaign.CampaignUnitPrice, appliedDiscount);
+            bool itemEligible = canCheckout && item.Campaign.Status == CampaignStatus.Active;
             <div class="bb-card p-3">
                 <div class="row align-items-center g-3">
                     <div class="col-md-5 d-flex align-items-center gap-3">
+                        @if (itemEligible)
+                        {
+                            <div class="form-check mb-0 flex-shrink-0">
+                                <input class="form-check-input js-cart-check"
+                                       type="checkbox"
+                                       form="bbMultiCartForm"
+                                       name="selectedIds"
+                                       value="@item.Id"
+                                       data-amount="@expected.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                       aria-label="@item.Campaign.Title seç" />
+                            </div>
+                        }
                         @{ var cartImg = ImageHelper.GetPrimaryProductImageUrl(item.Campaign.Product); }
                         <img src="@(cartImg ?? ImageHelper.GetCategoryImageUrl(null))" alt="@item.Campaign.Product.Name" width="68" height="68" class="rounded border flex-shrink-0" style="object-fit:contain;background:#f7f4f0;" />
                         <div>
@@ -47,10 +77,10 @@ else
                     <div class="col-md-3">
                         <div class="small text-muted">Miktar: <strong>@item.Quantity @item.Campaign.MeasurementUnit.Symbol</strong></div>
                         <div class="fw-bold text-bb-orange">@CurrencyHelper.FormatTry(expected)</div>
-                        <div class="small text-muted">Baz indirim (%@item.Campaign.BaseDiscount.ToString("N2")), KDV dahil</div>
+                        <div class="small text-muted">Uygulanan indirim (%@appliedDiscount.ToString("N2")), KDV dahil</div>
                     </div>
                     <div class="col-md-4 d-flex flex-wrap justify-content-md-end gap-2">
-                        @if (biz is not null && biz.VerificationStatus == VerificationStatus.Approved && item.Campaign.Status == CampaignStatus.Active)
+                        @if (itemEligible)
                         {
                             @if (phase == CampaignPhase.Day1)
                             {
@@ -74,11 +104,70 @@ else
                         }
                         <form asp-action="Remove" asp-route-id="@item.Id" method="post">
                             @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Sepetten çıkar"><i class="bi bi-trash"></i></button>
                         </form>
                     </div>
                 </div>
             </div>
         }
     </div>
+
+    @if (canCheckout)
+    {
+        <div class="bb-card p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 position-sticky bottom-0 shadow-sm" style="z-index:10;background:#fff;">
+            <div class="small">
+                <span class="text-muted">Seçilen Kampanya:</span>
+                <strong id="selectedCount" class="ms-1">0</strong>
+                <span class="mx-2 text-muted">•</span>
+                <span class="text-muted">Tahmini Toplam:</span>
+                <strong id="selectedTotal" class="text-bb-orange fs-5 ms-1">0,00 ₺</strong>
+            </div>
+            <button type="submit" form="bbMultiCartForm" id="btnCheckoutSelected" class="btn btn-bb px-4" disabled>
+                <i class="bi bi-credit-card me-2" aria-hidden="true"></i>Seçilenleri Öde
+            </button>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var selectAll = document.getElementById('selectAllCart');
+            var checks = Array.prototype.slice.call(document.querySelectorAll('.js-cart-check'));
+            var countEl = document.getElementById('selectedCount');
+            var totalEl = document.getElementById('selectedTotal');
+            var btn = document.getElementById('btnCheckoutSelected');
+            if (!checks.length) return;
+
+            var fmt = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            function updateSelection() {
+                var count = 0;
+                var sum = 0;
+                checks.forEach(function (c) {
+                    if (c.checked) {
+                        count++;
+                        sum += parseFloat(c.dataset.amount || '0');
+                    }
+                });
+                if (countEl) countEl.textContent = String(count);
+                if (totalEl) totalEl.textContent = fmt.format(Math.round((sum + Number.EPSILON) * 100) / 100) + ' ₺';
+                if (btn) btn.disabled = count === 0;
+                if (selectAll) selectAll.checked = count > 0 && count === checks.length;
+            }
+
+            if (selectAll) {
+                selectAll.addEventListener('change', function () {
+                    checks.forEach(function (c) { c.checked = selectAll.checked; });
+                    updateSelection();
+                });
+            }
+
+            checks.forEach(function (c) {
+                c.addEventListener('change', updateSelection);
+            });
+
+            updateSelection();
+        })();
+    </script>
 }

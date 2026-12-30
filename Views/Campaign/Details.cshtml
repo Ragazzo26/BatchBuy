@@ -158,12 +158,31 @@
                 </div>
             </div>
 
+            <div class="row g-2 align-items-center bg-light border rounded px-3 py-2 mb-3 small">
+                <div class="col-md-4 text-md-start text-muted">
+                    <i class="bi bi-calendar-x me-1" aria-hidden="true"></i><strong>Bitiş:</strong> @TurkeyTimeHelper.FormatIstanbulDateTime(Model.EndTimeUtc)
+                </div>
+                <div class="col-md-4 text-md-center">
+                    <i class="bi bi-stopwatch text-bb-orange me-1" aria-hidden="true"></i>
+                    <strong>Kalan Süre:</strong>
+                    @if (Model.Status == CampaignStatus.Active && Model.EndTimeUtc > DateTime.UtcNow)
+                    {
+                        <span id="campaignCountdown" class="fw-bold text-bb-orange ms-1" data-end-utc="@Model.EndTimeUtc.ToString("O")">--:--:--</span>
+                    }
+                    else
+                    {
+                        <span class="fw-semibold text-muted ms-1">Kampanya Sona Erdi</span>
+                    }
+                </div>
+                <div class="col-md-4 text-md-end text-muted">
+                    <i class="bi bi-calendar-check me-1" aria-hidden="true"></i><strong>Başlangıç:</strong> @TurkeyTimeHelper.FormatIstanbulDateTime(Model.StartTimeUtc)
+                </div>
+            </div>
+
             <div class="row g-2 small text-muted mb-3">
-                <div class="col-sm-4"><i class="bi bi-calendar-check me-1"></i><strong>Başlangıç:</strong> @TurkeyTimeHelper.FormatIstanbulDateTime(Model.StartTimeUtc)</div>
-                <div class="col-sm-4"><i class="bi bi-calendar-x me-1"></i><strong>Bitiş:</strong> @TurkeyTimeHelper.FormatIstanbulDateTime(Model.EndTimeUtc)</div>
                 <div class="col-sm-4"><i class="bi bi-box me-1"></i><strong>Kalan Stok:</strong> @stockRemaining @Model.MeasurementUnit.Symbol</div>
                 <div class="col-sm-4"><i class="bi bi-layers me-1"></i><strong>Min. Alım / Kat:</strong> @Model.MinPurchaseQuantity @Model.MeasurementUnit.Symbol</div>
-                <div class="col-sm-8">
+                <div class="col-sm-4">
                     @if (Model.MaxBuyers.HasValue)
                     {
                         <span><i class="bi bi-people me-1"></i><strong>Maks. Alıcı Limiti:</strong> @Model.MaxBuyers (@(Model.BuyerCapMode?.ToTurkishLabel()))</span>
@@ -240,9 +259,16 @@
                         <a asp-controller="Business" asp-action="Profile" asp-route-section="siparislerim" class="fw-semibold text-bb-orange text-decoration-none ms-1">Siparişlerimi Gör</a>
                     </div>
                 }
+                var tiersJson = System.Text.Json.JsonSerializer.Serialize(
+                    Model.DiscountTiers
+                        .OrderBy(t => t.RequiredVolume)
+                        .Select(t => new { requiredVolume = t.RequiredVolume, discountPercentage = t.DiscountPercentage }));
                 <form asp-controller="Cart" asp-action="Add" method="post" id="bbPurchaseForm"
                       data-unit-price="@Model.CampaignUnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                      data-base-discount="@Model.BaseDiscount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                       data-discount="@currentDiscount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                      data-paid-volume="@paidVolume"
+                      data-tiers="@tiersJson"
                       data-unit-symbol="@Model.MeasurementUnit.Symbol">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="campaignId" value="@Model.Id" />
@@ -327,6 +353,30 @@
 @section Scripts {
     <script>
         (function () {
+            // Live campaign countdown (gün + saat:dakika:saniye)
+            var countdownEl = document.getElementById('campaignCountdown');
+            if (countdownEl && countdownEl.dataset.endUtc) {
+                var endMs = Date.parse(countdownEl.dataset.endUtc);
+                function pad2(n) { return n < 10 ? '0' + n : String(n); }
+                function tickCountdown() {
+                    var diff = Math.floor((endMs - Date.now()) / 1000);
+                    if (diff <= 0) {
+                        countdownEl.textContent = 'Kampanya Sona Erdi';
+                        countdownEl.classList.remove('text-bb-orange');
+                        countdownEl.classList.add('text-danger');
+                        return;
+                    }
+                    var days = Math.floor(diff / 86400);
+                    var hours = Math.floor((diff % 86400) / 3600);
+                    var mins = Math.floor((diff % 3600) / 60);
+                    var secs = diff % 60;
+                    var hms = pad2(hours) + ':' + pad2(mins) + ':' + pad2(secs);
+                    countdownEl.textContent = days > 0 ? (days + ' gün ' + hms) : hms;
+                }
+                tickCountdown();
+                setInterval(tickCountdown, 1000);
+            }
+
             var form = document.getElementById('bbPurchaseForm');
             var qtyInput = document.getElementById('purchaseQty');
             var minusBtn = document.getElementById('qtyMinus');
@@ -339,7 +389,14 @@
             if (!form || !qtyInput) return;
 
             var listUnitPrice = parseFloat(form.dataset.unitPrice || '0');
-            var discountPct = parseFloat(form.dataset.discount || '0');
+            var baseDiscount = parseFloat(form.dataset.baseDiscount || form.dataset.discount || '0');
+            var paidVolume = parseInt(form.dataset.paidVolume || '0', 10);
+            var tiers = [];
+            try {
+                tiers = JSON.parse(form.dataset.tiers || '[]');
+            } catch (e) {
+                tiers = [];
+            }
             var unitSymbol = form.dataset.unitSymbol || '';
             var minQty = parseInt(qtyInput.min || '1', 10);
             var maxQty = parseInt(qtyInput.max || String(minQty), 10);
@@ -351,11 +408,22 @@
                 return Math.round((v + Number.EPSILON) * 100) / 100;
             }
 
+            function resolveDiscountForVolume(totalVol) {
+                var discount = baseDiscount;
+                for (var i = 0; i < tiers.length; i++) {
+                    if (totalVol >= tiers[i].requiredVolume && tiers[i].discountPercentage > discount) {
+                        discount = tiers[i].discountPercentage;
+                    }
+                }
+                return discount;
+            }
+
             function updateSummary() {
                 var qty = parseInt(qtyInput.value || String(minQty), 10);
                 if (isNaN(qty) || qty < minQty) qty = minQty;
                 if (qty > maxQty) qty = maxQty;
 
+                var discountPct = resolveDiscountForVolume(paidVolume + qty);
                 var effectiveUnit = roundMoney(listUnitPrice * (1 - discountPct / 100));
                 var total = roundMoney(effectiveUnit * qty);
 
